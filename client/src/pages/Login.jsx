@@ -46,8 +46,8 @@ export const Login = () => {
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
         <div className="flex justify-center mb-4">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center text-white shadow-xl shadow-brand-500/30">
-            <Sparkles className="w-7 h-7" />
+          <div className="w-16 h-16 rounded-full overflow-hidden shadow-2xl shadow-brand-500/30 ring-4 ring-slate-800/90 bg-[#16293d] flex items-center justify-center">
+            <img src="/logo.png" alt="Illusory Logo" className="w-full h-full object-cover" />
           </div>
         </div>
         <h2 className="text-center text-2xl font-bold tracking-tight text-white">

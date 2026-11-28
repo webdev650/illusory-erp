@@ -208,10 +208,14 @@ export const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
           <NavLink
             to="/"
             onClick={() => setIsMobileOpen(false)}
-            className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center text-white shadow-lg shadow-brand-500/30 mb-5 group relative"
+            className="w-10 h-10 rounded-full overflow-hidden shadow-lg shadow-black/40 mb-5 group relative ring-2 ring-slate-700/60 hover:ring-brand-500 transition-all bg-[#16293d] flex items-center justify-center shrink-0"
             title="Illusory ERP"
           >
-            <Sparkles className="w-5 h-5 group-hover:scale-110 transition-transform" />
+            <img
+              src="/logo.png"
+              alt="Illusory Logo"
+              className="w-full h-full object-cover group-hover:scale-110 transition-transform"
+            />
             <span className="sr-only">Illusory ERP</span>
           </NavLink>
 

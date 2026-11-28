@@ -4,8 +4,8 @@
   "description": "Enterprise Resource Planning & Agency Operating System for Illusory Design Studios Pvt. Ltd.",
   "icons": [
     {
-      "src": "/vite.svg",
-      "type": "image/svg+xml",
+      "src": "/logo.png",
+      "type": "image/png",
       "sizes": "192x192 512x512"
     }
   ],

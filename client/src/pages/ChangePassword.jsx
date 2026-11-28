@@ -119,8 +119,13 @@ export const ChangePassword = () => {
           <span>Back to Login</span>
         </button>
 
-        <div className="w-12 h-12 bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400 rounded-2xl flex items-center justify-center mb-4">
-          <KeyRound className="w-6 h-6" />
+        <div className="flex items-center justify-between mb-4">
+          <div className="w-12 h-12 rounded-full overflow-hidden shadow-sm bg-[#16293d] ring-2 ring-slate-200 dark:ring-slate-700">
+            <img src="/logo.png" alt="Illusory Logo" className="w-full h-full object-cover" />
+          </div>
+          <div className="w-10 h-10 bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400 rounded-2xl flex items-center justify-center">
+            <KeyRound className="w-5 h-5" />
+          </div>
         </div>
 
         <h2 className="text-xl font-bold text-slate-900 dark:text-white">

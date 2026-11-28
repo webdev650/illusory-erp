@@ -157,6 +157,14 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
             <Menu className="w-5 h-5" />
           </button>
 
+          {/* Mobile Brand Emblem */}
+          <NavLink to="/" className="lg:hidden flex items-center gap-2 select-none">
+            <div className="w-8 h-8 rounded-full overflow-hidden shadow-sm bg-[#16293d] ring-1 ring-slate-200 dark:ring-slate-700 shrink-0">
+              <img src="/logo.png" alt="Illusory Logo" className="w-full h-full object-cover" />
+            </div>
+            <span className="font-extrabold text-sm tracking-tight text-slate-900 dark:text-white">Illusory ERP</span>
+          </NavLink>
+
           {/* Quick-Access Navigation Tabs with Underline */}
           <nav className="hidden md:flex items-center space-x-1">
             {primaryTabs.map((tab) => {
