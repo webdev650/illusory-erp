@@ -159,8 +159,8 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
 
           {/* Mobile Brand Emblem */}
           <NavLink to="/" className="lg:hidden flex items-center gap-2 select-none">
-            <div className="w-8 h-8 rounded-full overflow-hidden shadow-sm bg-[#16293d] ring-1 ring-slate-200 dark:ring-slate-700 shrink-0">
-              <img src="/logo.png" alt="Illusory Logo" className="w-full h-full object-cover" />
+            <div className="w-8 h-8 rounded-lg overflow-hidden shadow-sm bg-[#111111] ring-1 ring-slate-800 shrink-0 p-0.5">
+              <img src="/logo.png" alt="Illusory Logo" className="w-full h-full object-contain" />
             </div>
             <span className="font-extrabold text-sm tracking-tight text-slate-900 dark:text-white">Illusory ERP</span>
           </NavLink>

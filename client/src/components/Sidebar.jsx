@@ -208,13 +208,13 @@ export const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
           <NavLink
             to="/"
             onClick={() => setIsMobileOpen(false)}
-            className="w-10 h-10 rounded-full overflow-hidden shadow-lg shadow-black/40 mb-5 group relative ring-2 ring-slate-700/60 hover:ring-brand-500 transition-all bg-[#16293d] flex items-center justify-center shrink-0"
+            className="w-10 h-10 rounded-xl overflow-hidden shadow-lg shadow-black/40 mb-5 group relative ring-1 ring-slate-800 hover:ring-brand-500 transition-all bg-[#111111] flex items-center justify-center shrink-0 p-0.5"
             title="Illusory ERP"
           >
             <img
               src="/logo.png"
               alt="Illusory Logo"
-              className="w-full h-full object-cover group-hover:scale-110 transition-transform"
+              className="w-full h-full object-contain group-hover:scale-110 transition-transform"
             />
             <span className="sr-only">Illusory ERP</span>
           </NavLink>

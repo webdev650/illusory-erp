@@ -46,8 +46,8 @@ export const Login = () => {
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
         <div className="flex justify-center mb-4">
-          <div className="w-16 h-16 rounded-full overflow-hidden shadow-2xl shadow-brand-500/30 ring-4 ring-slate-800/90 bg-[#16293d] flex items-center justify-center">
-            <img src="/logo.png" alt="Illusory Logo" className="w-full h-full object-cover" />
+          <div className="w-20 h-20 rounded-2xl overflow-hidden shadow-2xl shadow-brand-500/20 ring-2 ring-slate-800 bg-[#111111] flex items-center justify-center p-1">
+            <img src="/logo.png" alt="Illusory Design Studios Logo" className="w-full h-full object-contain" />
           </div>
         </div>
         <h2 className="text-center text-2xl font-bold tracking-tight text-white">

@@ -18,14 +18,14 @@ export const IllusoryLogo = ({
 
   return (
     <div className={`flex items-center space-x-3 select-none ${className}`}>
-      {/* Official Circular Illusory Logo Emblem */}
+      {/* Official Illusory Design Studios Brand Emblem */}
       <div
-        className={`relative ${sizeClass} rounded-full overflow-hidden shadow-md flex-shrink-0 border border-slate-700/60 bg-[#16293d] flex items-center justify-center`}
+        className={`relative ${sizeClass} rounded-xl overflow-hidden shadow-md flex-shrink-0 border border-slate-800 bg-[#111111] flex items-center justify-center`}
       >
         <img
           src="/logo.png"
-          alt="Illusory Logo"
-          className="w-full h-full object-cover transform transition-transform duration-300 hover:scale-105"
+          alt="Illusory Design Studios Logo"
+          className="w-full h-full object-contain transform transition-transform duration-300 hover:scale-105"
         />
       </div>
 
