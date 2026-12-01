@@ -198,7 +198,7 @@ const attendancePolicySchema = new mongoose.Schema(
     // Breaks
     breakPunchingMandatory: {
       type: Boolean,
-      default: false,
+      default: true,
     },
     lunchBreak: {
       start: { type: String, default: '13:00' },

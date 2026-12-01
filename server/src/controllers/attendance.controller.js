@@ -1,4 +1,5 @@
 import { Attendance } from '../models/Attendance.js';
+import { AttendanceLog } from '../models/AttendanceLog.js';
 import { Shift } from '../models/Shift.js';
 import { Employee } from '../models/Employee.js';
 import { AttendanceRegularization } from '../models/AttendanceRegularization.js';
@@ -6,13 +7,65 @@ import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { normalizeToKolkataMidnight, isPunchLate } from '../utils/dateUtils.js';
 import { createApprovalRequest } from '../services/approval.service.js';
 import { logAudit } from '../middleware/audit.js';
-import { getCompanyPolicy } from '../services/dayStatus.service.js';
+import { getCompanyPolicy, toISTDateString, calculateDayStatus } from '../services/dayStatus.service.js';
 
 export const formatWorkingHours = (minutes) => {
   if (!minutes || minutes <= 0) return '00 hr 00 min';
   const hrs = Math.floor(minutes / 60);
   const mins = minutes % 60;
   return `${hrs.toString().padStart(2, '0')} hr ${mins.toString().padStart(2, '0')} min`;
+};
+
+const getAttendanceDayKey = (dateInput = new Date()) => {
+  const dateStr = typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)
+    ? dateInput
+    : toISTDateString(dateInput);
+  return {
+    dateStr,
+    dateKeyUTC: new Date(`${dateStr}T00:00:00.000Z`),
+  };
+};
+
+// Helper: find today's Attendance record, self-healing from AttendanceLog if needed
+const findOrSyncTodayAttendance = async (employeeId, dateInput = new Date()) => {
+  const { dateStr, dateKeyUTC } = getAttendanceDayKey(dateInput);
+  let record = await Attendance.findOne({ employee: employeeId, date: dateKeyUTC });
+
+  // Also check legacy IST midnight key if any pre-fix records exist
+  if (!record) {
+    const legacyMidnight = normalizeToKolkataMidnight(dateInput);
+    if (legacyMidnight.getTime() !== dateKeyUTC.getTime()) {
+      record = await Attendance.findOne({ employee: employeeId, date: legacyMidnight });
+    }
+  }
+
+  const inLog = await AttendanceLog.findOne({
+    employee: employeeId,
+    date: dateStr,
+    type: 'in',
+    isDeleted: false,
+  }).sort({ time: 1 });
+
+  if (!record && inLog) {
+    record = await Attendance.create({
+      employee: employeeId,
+      date: dateKeyUTC,
+      checkIn: inLog.time,
+      lateMinutes: inLog.lateMinutes || 0,
+      status: (inLog.lateMinutes || 0) > 0 ? 'late' : 'present',
+      source: inLog.source || 'web',
+      note: inLog.lateReasonLabel || inLog.note || '',
+    });
+  } else if (record && !record.checkIn && inLog) {
+    record.checkIn = inLog.time;
+    record.lateMinutes = inLog.lateMinutes || record.lateMinutes || 0;
+    if (inLog.lateMinutes > 0 && record.status === 'absent') {
+      record.status = 'late';
+    }
+    await record.save();
+  }
+
+  return { record, inLog, dateStr, dateKeyUTC };
 };
 
 // POST /api/v1/hr/attendance/check-in
@@ -72,32 +125,53 @@ export const checkIn = async (req, res, next) => {
 // POST /api/v1/hr/attendance/check-out
 export const checkOut = async (req, res, next) => {
   try {
-    const employeeId = req.user.employee?._id;
+    const employeeId = req.user.employee?._id || req.user.employee;
     if (!employeeId) {
       return sendError(res, 'No linked employee record found', 400);
     }
 
-    const todayMidnight = normalizeToKolkataMidnight(new Date());
-    const record = await Attendance.findOne({
-      employee: employeeId,
-      date: todayMidnight,
-    });
+    const serverNow = new Date();
+    const { record, dateStr } = await findOrSyncTodayAttendance(employeeId, serverNow);
 
     if (!record || !record.checkIn) {
       return sendError(res, 'No check-in record found for today. Please check in first.', 400);
     }
+    if (record.checkOut) {
+      return sendError(res, 'You have already clocked out for today.', 400);
+    }
 
-    const serverNow = new Date();
     record.checkOut = serverNow;
 
     // Auto-close any unclosed break
     let totalBreakMs = 0;
     if (record.breaks && record.breaks.length > 0) {
-      record.breaks.forEach((b) => {
-        if (!b.end) b.end = serverNow;
+      for (const b of record.breaks) {
+        if (!b.end) {
+          b.end = serverNow;
+          await AttendanceLog.create({
+            employee: employeeId,
+            date: dateStr,
+            type: 'break_out',
+            time: serverNow,
+            source: 'web',
+            note: 'Auto-closed on Clock Out',
+            changedBy: req.user._id,
+          });
+        }
         totalBreakMs += Math.max(0, new Date(b.end) - new Date(b.start));
-      });
+      }
     }
+
+    // Record Clock Out in AttendanceLog
+    await AttendanceLog.create({
+      employee: employeeId,
+      date: dateStr,
+      type: 'out',
+      time: serverNow,
+      source: 'web',
+      note: req.body?.note || '',
+      changedBy: req.user._id,
+    });
 
     const rawDiffMs = serverNow - new Date(record.checkIn);
     const netDiffMs = Math.max(0, rawDiffMs - totalBreakMs);
@@ -115,11 +189,12 @@ export const checkOut = async (req, res, next) => {
     }
 
     await record.save();
+    await calculateDayStatus(employeeId, dateStr).catch(() => {});
 
     return sendSuccess(
       res,
       record,
-      `Checked out successfully at ${serverNow.toLocaleTimeString()} (Logged ${workHours} hrs, Breaks: ${Math.round(totalBreakMs / 60000)}m)`
+      `Checked out successfully at ${serverNow.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} (Logged ${workHours} hrs, Breaks: ${Math.round(totalBreakMs / 60000)}m)`
     );
   } catch (err) {
     next(err);
@@ -129,16 +204,13 @@ export const checkOut = async (req, res, next) => {
 // POST /api/v1/hr/attendance/break-in
 export const breakIn = async (req, res, next) => {
   try {
-    const employeeId = req.user.employee?._id;
+    const employeeId = req.user.employee?._id || req.user.employee;
     if (!employeeId) {
       return sendError(res, 'No linked employee record found', 400);
     }
 
-    const todayMidnight = normalizeToKolkataMidnight(new Date());
-    const record = await Attendance.findOne({
-      employee: employeeId,
-      date: todayMidnight,
-    });
+    const serverNow = new Date();
+    const { record, dateStr } = await findOrSyncTodayAttendance(employeeId, serverNow);
 
     if (!record || !record.checkIn) {
       return sendError(res, 'Please clock in first before taking a break', 400);
@@ -152,18 +224,27 @@ export const breakIn = async (req, res, next) => {
       return sendError(res, 'You are already on a break', 400);
     }
 
-    const serverNow = new Date();
     if (!record.breaks) record.breaks = [];
     record.breaks.push({
       start: serverNow,
-      reason: req.body.reason || 'Break',
+      reason: req.body?.reason || 'Break',
     });
     await record.save();
+
+    await AttendanceLog.create({
+      employee: employeeId,
+      date: dateStr,
+      type: 'break_in',
+      time: serverNow,
+      source: 'web',
+      note: req.body?.reason || 'Break started',
+      changedBy: req.user._id,
+    });
 
     return sendSuccess(
       res,
       record,
-      `Break started at ${serverNow.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+      `Break started at ${serverNow.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`
     );
   } catch (err) {
     next(err);
@@ -173,16 +254,13 @@ export const breakIn = async (req, res, next) => {
 // POST /api/v1/hr/attendance/break-out
 export const breakOut = async (req, res, next) => {
   try {
-    const employeeId = req.user.employee?._id;
+    const employeeId = req.user.employee?._id || req.user.employee;
     if (!employeeId) {
       return sendError(res, 'No linked employee record found', 400);
     }
 
-    const todayMidnight = normalizeToKolkataMidnight(new Date());
-    const record = await Attendance.findOne({
-      employee: employeeId,
-      date: todayMidnight,
-    });
+    const serverNow = new Date();
+    const { record, dateStr } = await findOrSyncTodayAttendance(employeeId, serverNow);
 
     if (!record || !record.checkIn) {
       return sendError(res, 'No clock in record found for today', 400);
@@ -193,14 +271,23 @@ export const breakOut = async (req, res, next) => {
       return sendError(res, 'You are not currently on a break', 400);
     }
 
-    const serverNow = new Date();
     openBreak.end = serverNow;
     await record.save();
+
+    await AttendanceLog.create({
+      employee: employeeId,
+      date: dateStr,
+      type: 'break_out',
+      time: serverNow,
+      source: 'web',
+      note: 'Resumed from break',
+      changedBy: req.user._id,
+    });
 
     return sendSuccess(
       res,
       record,
-      `Resumed from break at ${serverNow.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+      `Resumed from break at ${serverNow.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`
     );
   } catch (err) {
     next(err);
@@ -218,12 +305,15 @@ export const getTodayStatus = async (req, res, next) => {
     const emp = await Employee.findById(employeeId).populate('employment.shift');
     const policy = await getCompanyPolicy();
 
-    const targetDate = req.query.date ? new Date(req.query.date) : new Date();
-    const queryMidnight = normalizeToKolkataMidnight(targetDate);
-    const record = await Attendance.findOne({
-      employee: employeeId,
-      date: queryMidnight,
-    });
+    const targetInput = req.query.date || new Date();
+    const { record, inLog, dateStr } = await findOrSyncTodayAttendance(employeeId, targetInput);
+    const dayStatus = await calculateDayStatus(employeeId, dateStr, { policy }).catch(() => null);
+
+    // Attach lateReasonLabel onto serialized record for UI timeline display
+    let serializedRecord = record ? record.toObject() : null;
+    if (serializedRecord && inLog?.lateReasonLabel) {
+      serializedRecord.lateReasonLabel = inLog.lateReasonLabel;
+    }
 
     // Resolve assigned shift or default studio shift
     let resolvedShift = emp?.employment?.shift;
@@ -237,7 +327,8 @@ export const getTodayStatus = async (req, res, next) => {
     const shiftNotice = hasShift ? null : 'No shift assigned, contact HR';
 
     return sendSuccess(res, {
-      record,
+      record: serializedRecord,
+      dayStatus,
       shift: resolvedShift || null,
       shiftAssigned: hasShift,
       policyHoursFormatted: policyHoursFormatted || '00 hr 00 min',

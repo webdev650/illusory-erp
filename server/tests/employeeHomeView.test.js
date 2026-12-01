@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import { toProperCase } from '../src/controllers/menuConfig.controller.js';
 import { DEFAULT_ROLE_MENUS } from '../src/models/MenuConfig.js';
 import { Shift } from '../src/models/Shift.js';
+import { AttendancePolicy } from '../src/models/AttendancePolicy.js';
 
 dotenv.config();
 
@@ -16,7 +17,9 @@ describe('Employee Home View & Menu Scoping Tests', () => {
   });
 
   after(async () => {
-    // Keep connection or close if needed
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.disconnect();
+    }
   });
 
   describe('1. Greeting Proper Case Formatting', () => {
@@ -118,6 +121,12 @@ describe('Employee Home View & Menu Scoping Tests', () => {
         const isLate = t.minutes > cutoffMinutes;
         assert.strictEqual(isLate, t.expectedLate, `At ${t.time}, expected isLate=${t.expectedLate}`);
       }
+    });
+
+    it('has breakPunchingMandatory enabled in default studio policy', async () => {
+      const policy = await AttendancePolicy.findOne({ isDefault: true }).lean();
+      assert.ok(policy, 'Default AttendancePolicy must exist');
+      assert.strictEqual(policy.breakPunchingMandatory, true);
     });
   });
 });

@@ -47,14 +47,26 @@ export const Home = () => {
   const { preferences, updatePreferences, resetLayout } = usePreferences();
   const outletCtx = useOutletContext();
   const [isCustomizeMode, setIsCustomizeMode] = useState(false);
+  const [previewRole, setPreviewRole] = useState(() => {
+    return typeof window !== 'undefined' ? localStorage.getItem('previewRole') || null : null;
+  });
 
-  const isSuperAdmin = role === 'super_admin';
-  const isAttendanceTracked = user?.employee?.employment?.attendanceTracked ?? (!isSuperAdmin);
-  const shouldShowAttendance = !isSuperAdmin && isAttendanceTracked;
+  React.useEffect(() => {
+    const syncPreviewRole = () => {
+      setPreviewRole(localStorage.getItem('previewRole') || null);
+    };
+    window.addEventListener('previewRoleChanged', syncPreviewRole);
+    return () => window.removeEventListener('previewRoleChanged', syncPreviewRole);
+  }, []);
 
-  const isAdminOrHr = ['super_admin', 'admin', 'hr'].includes(role) || hasPermission('dashboard.read');
-  const isManagerOrAdmin = ['super_admin', 'admin', 'hr', 'project_manager'].includes(role);
-  const isEmployeeRole = role === 'employee';
+  const effectiveRole = previewRole || role || 'employee';
+  const hasEmployeeProfile = Boolean(user?.employee?._id || user?.employee);
+  const isAttendanceTracked = user?.employee?.employment?.attendanceTracked !== false;
+  const shouldShowAttendance = hasEmployeeProfile && isAttendanceTracked;
+
+  const isAdminOrHr = ['super_admin', 'admin', 'hr'].includes(effectiveRole) || (!previewRole && hasPermission('dashboard.read'));
+  const isManagerOrAdmin = ['super_admin', 'admin', 'hr', 'project_manager', 'manager'].includes(effectiveRole);
+  const isEmployeeRole = effectiveRole === 'employee';
 
   // Setup DnD sensors
   const sensors = useSensors(

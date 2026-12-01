@@ -47,13 +47,15 @@ export const AttendanceWidget = ({ onStatusChange }) => {
   // Live timer seconds
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
-  const isToday =
-    new Date(selectedDate).toDateString() === new Date().toDateString();
+  const toISTDateStr = (d) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(d));
+
+  const isToday = toISTDateStr(selectedDate) === toISTDateStr(new Date());
 
   const fetchAttendance = useCallback(async () => {
     try {
       setLoading(true);
-      const dateParam = new Date(selectedDate).toISOString().split('T')[0];
+      const dateParam = toISTDateStr(selectedDate);
       const res = await api.get(`/hr/attendance/today?date=${dateParam}`);
       if (res.success && res.data) {
         setData(res.data);
@@ -72,12 +74,14 @@ export const AttendanceWidget = ({ onStatusChange }) => {
   // Recalculate on window focus or visibility change (e.g. mobile wake)
   useEffect(() => {
     const handleFocus = () => fetchAttendance();
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', () => {
+    const handleVisibility = () => {
       if (document.visibilityState === 'visible') fetchAttendance();
-    });
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [fetchAttendance]);
 
@@ -113,11 +117,16 @@ export const AttendanceWidget = ({ onStatusChange }) => {
     return () => clearInterval(interval);
   }, [data, isToday]);
 
-  // Check early exit threshold before clocking out
+  // Check early exit threshold before clocking out (Asia/Kolkata time)
   const checkEarlyExit = () => {
-    const now = new Date();
-    const currentHour = now.getHours();
-    const currentMinute = now.getMinutes();
+    const parts = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      hour: 'numeric',
+      minute: 'numeric',
+      hour12: false,
+    }).formatToParts(new Date());
+    const currentHour = parseInt(parts.find((p) => p.type === 'hour')?.value || '0', 10);
+    const currentMinute = parseInt(parts.find((p) => p.type === 'minute')?.value || '0', 10);
     const currentMins = currentHour * 60 + currentMinute;
     const policyEndMins = 18 * 60 + 45; // 18:45 IST
 
@@ -416,7 +425,7 @@ export const AttendanceWidget = ({ onStatusChange }) => {
                   }`}
                 >
                   {record?.checkIn
-                    ? `${new Date(record.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - Clock Out`
+                    ? `${new Date(record.checkIn).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} - Clock Out`
                     : 'Clock Out'}
                 </Button>
 
@@ -494,7 +503,7 @@ export const AttendanceWidget = ({ onStatusChange }) => {
                     </div>
 
                     <div className="flex items-center space-x-1 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
-                      <span>{log.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span>{log.time.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}</span>
                       <button
                         onClick={() => setRegularizeModalOpen(true)}
                         className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"

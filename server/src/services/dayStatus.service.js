@@ -232,7 +232,7 @@ export const getCompanyPolicy = async () => {
       partialDayEnabled: false,
       compOffExpiryDays: 30,
       compOffPreApprovalRequired: true,
-      breakPunchingMandatory: false,
+      breakPunchingMandatory: true,
       sandwichMode: 'off',
       sandwichExemptionNoticeDays: 30,
       annualLeaveMaxCarryDays: 4,

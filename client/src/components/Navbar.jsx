@@ -93,7 +93,18 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
   };
 
   // Quick-access tabs configurable per role
-  const previewRole = typeof window !== 'undefined' ? localStorage.getItem('previewRole') : null;
+  const [previewRole, setPreviewRole] = useState(() => {
+    return typeof window !== 'undefined' ? localStorage.getItem('previewRole') || null : null;
+  });
+
+  useEffect(() => {
+    const syncPreviewRole = () => {
+      setPreviewRole(localStorage.getItem('previewRole') || null);
+    };
+    window.addEventListener('previewRoleChanged', syncPreviewRole);
+    return () => window.removeEventListener('previewRoleChanged', syncPreviewRole);
+  }, []);
+
   const effectiveRole = previewRole || role || 'employee';
 
   const roleTabsMap = {

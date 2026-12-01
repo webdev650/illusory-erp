@@ -383,6 +383,7 @@ export const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
                       onClick={() => {
                         setPreviewRole(null);
                         localStorage.removeItem('previewRole');
+                        window.dispatchEvent(new Event('previewRoleChanged'));
                       }}
                       className="text-[10px] text-brand-400 hover:text-brand-300 font-semibold hover:underline"
                     >
@@ -397,6 +398,7 @@ export const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
                     setPreviewRole(val);
                     if (val) localStorage.setItem('previewRole', val);
                     else localStorage.removeItem('previewRole');
+                    window.dispatchEvent(new Event('previewRoleChanged'));
                   }}
                   className="w-full text-[11px] py-1 px-2 rounded-lg bg-slate-800 text-slate-200 border border-slate-700 focus:outline-none focus:ring-1 focus:ring-brand-500"
                 >

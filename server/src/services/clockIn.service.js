@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { ClockInIntent } from '../models/ClockInIntent.js';
 import { LateReasonOption, DEFAULT_LATE_REASONS } from '../models/LateReasonOption.js';
 import { AttendanceLog } from '../models/AttendanceLog.js';
+import { Attendance } from '../models/Attendance.js';
 import { Holiday } from '../models/Holiday.js';
 import { LeaveRequest } from '../models/LeaveRequest.js';
 import { RemoteWorkRequest } from '../models/RemoteWorkRequest.js';
@@ -321,6 +322,22 @@ export const submitLateClockIn = async ({ intentId, reasonKey, note, userId, req
     deviceInfo: intent.device,
     changedBy: userId,
   });
+
+  // Keep Attendance document in sync for Home widget & Break/Clock-out flows
+  const targetDateUTC = new Date(`${intent.date}T00:00:00.000Z`);
+  await Attendance.findOneAndUpdate(
+    { employee: intent.employee, date: targetDateUTC },
+    {
+      $set: {
+        checkIn: punchTime,
+        lateMinutes: intent.lateMinutes,
+        status: intent.lateMinutes > 0 ? 'late' : 'present',
+        source: 'web',
+        note: `${reason.emoji} ${reason.label}${trimmedNote ? ` - ${trimmedNote}` : ''}`,
+      },
+    },
+    { upsert: true, new: true }
+  );
 
   // Calculate day status
   const policy = await getCompanyPolicy();

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   AlertTriangle,
   Clock,
@@ -23,6 +23,14 @@ export const LateClockInModal = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [expired, setExpired] = useState(false);
+
+  useEffect(() => {
+    setStep(1);
+    setSelectedReason(null);
+    setNote('');
+    setError(null);
+    setExpired(false);
+  }, [intentData?.intentId, isOpen]);
 
   if (!isOpen || !intentData) return null;
 
