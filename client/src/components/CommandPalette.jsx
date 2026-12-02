@@ -29,11 +29,17 @@ export const CommandPalette = ({ isOpen, onClose }) => {
   const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [tickets, setTickets] = useState([]);
+  const [utilitiesItems, setUtilitiesItems] = useState([]);
+  const [meetings, setMeetings] = useState([]);
 
   useEffect(() => {
     if (!isOpen) {
       setQuery('');
       setSelectedIndex(0);
+      setTickets([]);
+      setUtilitiesItems([]);
+      setMeetings([]);
       return;
     }
 
@@ -70,6 +76,16 @@ export const CommandPalette = ({ isOpen, onClose }) => {
           if (res.data.employees) setEmployees(res.data.employees);
           if (res.data.projects) setProjects(res.data.projects);
           if (res.data.tasks) setTasks(res.data.tasks);
+          if (res.data.tickets) setTickets(res.data.tickets);
+          if (res.data.meetings) setMeetings(res.data.meetings);
+          const utilList = [
+            ...(res.data.policies || []).map((p) => ({ ...p, kind: 'Policy', path: '/utilities/policies' })),
+            ...(res.data.documents || []).map((d) => ({ ...d, kind: 'Document', path: '/utilities/documents' })),
+            ...(res.data.announcements || []).map((a) => ({ ...a, kind: 'Announcement', path: '/utilities/announcements' })),
+            ...(res.data.articles || []).map((a) => ({ ...a, kind: 'Help Article', path: '/support' })),
+            ...(res.data.faqs || []).map((f) => ({ ...f, title: f.question, kind: 'FAQ', path: '/utilities/faqs' })),
+          ];
+          setUtilitiesItems(utilList);
         }
       } catch {
         // Ignore
@@ -209,8 +225,51 @@ export const CommandPalette = ({ isOpen, onClose }) => {
       }
     });
 
+    // 6. Support Tickets, Utilities & Meetings (visibility-scoped)
+    tickets.forEach((t) => {
+      list.push({
+        type: 'Ticket',
+        id: `tkt-${t._id}`,
+        title: `${t.ticketNo}: ${t.subject}`,
+        subtitle: `${t.category} • ${t.status}`,
+        icon: Sparkles,
+        action: () => {
+          navigate(`/support?ticket=${t._id}`);
+          onClose();
+        },
+      });
+    });
+
+    meetings.forEach((m) => {
+      list.push({
+        type: 'Meeting',
+        id: `mtg-${m._id}`,
+        title: m.title,
+        subtitle: `${m.locationType} • ${m.status}`,
+        icon: Calendar,
+        action: () => {
+          navigate('/meetings');
+          onClose();
+        },
+      });
+    });
+
+    utilitiesItems.forEach((u) => {
+      list.push({
+        type: u.kind,
+        id: `util-${u.kind}-${u._id}`,
+        title: u.title,
+        subtitle: u.category || u.kind,
+        icon: Sparkles,
+        action: () => {
+          navigate(u.path);
+          onClose();
+        },
+      });
+    });
+
     return list.slice(0, 15);
-  }, [query, projects, tasks, employees, hasPermission, navigate, onClose, toggleTheme]);
+  }, [query, projects, tasks, employees, tickets, meetings, utilitiesItems, hasPermission, navigate, onClose, toggleTheme]);
 
   // Keyboard navigation inside list
   useEffect(() => {

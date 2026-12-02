@@ -32,6 +32,9 @@ import AnnouncementsWidget from '../components/widgets/AnnouncementsWidget';
 import HolidaysWidget from '../components/widgets/HolidaysWidget';
 import CelebrationsWidget from '../components/widgets/CelebrationsWidget';
 import ChartsWidget from '../components/widgets/ChartsWidget';
+import MyTicketsWidget from '../components/widgets/MyTicketsWidget';
+import PendingPoliciesWidget from '../components/widgets/PendingPoliciesWidget';
+import TodaysMeetingsWidget from '../components/widgets/TodaysMeetingsWidget';
 import SortableWidget from '../components/widgets/SortableWidget';
 
 import { Button } from '../components/ui';
@@ -84,8 +87,11 @@ export const Home = () => {
   const defaultLeftLayout = isEmployeeRole
     ? [
         'welcome',
+        'todays_meetings',
         'my_tasks',
         'tasks_due',
+        'my_tickets',
+        'pending_policies',
         'leave_balance',
         'upcoming_holidays',
         'announcements',
@@ -95,8 +101,11 @@ export const Home = () => {
     : [
         'welcome',
         isAdminOrHr ? 'kpi' : null,
+        'todays_meetings',
         'my_tasks',
         'tasks_due',
+        'my_tickets',
+        'pending_policies',
         'weekly_hours',
         'my_projects',
         'leave_balance',
@@ -153,6 +162,12 @@ export const Home = () => {
         return isManagerOrAdmin ? <TeamOnLeaveWidget /> : null;
       case 'pending_approvals':
         return <PendingApprovalsWidget />;
+      case 'my_tickets':
+        return <MyTicketsWidget />;
+      case 'pending_policies':
+        return <PendingPoliciesWidget />;
+      case 'todays_meetings':
+        return <TodaysMeetingsWidget />;
       case 'announcements':
         return <AnnouncementsWidget />;
       case 'upcoming_holidays':

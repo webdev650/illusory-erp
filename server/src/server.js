@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { connectDB } from './config/db.js';
 import app from './app.js';
 import { initCronJobs } from './services/cron.service.js';
+import { syncRolePermissionsCatalog, seedSupportUtilitiesSamples } from './services/supportUtilitiesSeed.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,7 +18,11 @@ const PORT = process.env.PORT || 5000;
 const startServer = async () => {
   try {
     await connectDB();
-    
+
+    // Sync catalog permissions and seed default reference entries (idempotent, never seeds employee data)
+    await syncRolePermissionsCatalog();
+    await seedSupportUtilitiesSamples();
+
     // Initialize background scheduled tasks
     initCronJobs();
 

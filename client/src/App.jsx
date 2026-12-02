@@ -18,6 +18,10 @@ import { Approvals } from './pages/Approvals';
 import { MyProfile } from './pages/MyProfile';
 import { Configurations } from './pages/Configurations';
 import { LiveActivityBoard } from './pages/LiveActivityBoard';
+import { Support } from './pages/Support';
+import { Utilities } from './pages/Utilities';
+import { Meetings } from './pages/Meetings';
+import { Notifications } from './pages/Notifications';
 import { ComingSoon } from './pages/ComingSoon';
 import { Clients } from './pages/Clients';
 import { Projects } from './pages/Projects';
@@ -397,6 +401,14 @@ export const App = () => {
             </ProtectedRoute>
           }
         />
+
+        {/* Employee Self-Service: Support, Utilities, Meetings & Notifications */}
+        <Route path="support" element={<Support />} />
+        <Route path="utilities" element={<Utilities />} />
+        <Route path="utilities/*" element={<Utilities />} />
+        <Route path="meetings" element={<Meetings />} />
+        <Route path="modules/meetings" element={<Meetings />} />
+        <Route path="notifications" element={<Notifications />} />
 
         {/* All roadmap modules dynamically mapped */}
         <Route path="modules/:name" element={<ComingSoon />} />

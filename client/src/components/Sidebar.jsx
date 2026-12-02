@@ -115,14 +115,21 @@ export const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
   const isLevel2Collapsed = preferences?.sidebarCollapsed ?? false;
   const pinnedList = preferences?.pinnedModules || [];
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
+  const [utilitiesUnreadCount, setUtilitiesUnreadCount] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
     const fetchPending = async () => {
       try {
-        const res = await api.get('/approvals/pending-for-me');
-        if (isMounted && res.success && Array.isArray(res.data)) {
-          setPendingApprovalsCount(res.data.length);
+        const [appRes, utilRes] = await Promise.all([
+          api.get('/approvals/pending-for-me').catch(() => null),
+          api.get('/utilities/unread-count').catch(() => null),
+        ]);
+        if (isMounted && appRes?.success && Array.isArray(appRes.data)) {
+          setPendingApprovalsCount(appRes.data.length);
+        }
+        if (isMounted && utilRes?.success && utilRes.data) {
+          setUtilitiesUnreadCount(Number(utilRes.data.unreadAnnouncements || 0));
         }
       } catch (err) {
         // Silently skip if unauthenticated
@@ -274,6 +281,11 @@ export const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
                     {item.key === 'hrms' && pendingApprovalsCount > 0 && (
                       <span className="absolute -top-1 -right-1 w-4 h-4 bg-amber-500 text-slate-950 font-bold text-[9px] rounded-full flex items-center justify-center ring-2 ring-slate-950 shadow-md">
                         {pendingApprovalsCount > 9 ? '9+' : pendingApprovalsCount}
+                      </span>
+                    )}
+                    {item.key === 'utilities' && utilitiesUnreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white font-bold text-[9px] rounded-full flex items-center justify-center ring-2 ring-slate-950 shadow-md">
+                        {utilitiesUnreadCount > 9 ? '9+' : utilitiesUnreadCount}
                       </span>
                     )}
 

@@ -447,3 +447,46 @@ approvalRegistry.register('goal', {
     }
   },
 });
+
+// 11. MEETING ROOM BOOKING APPROVAL
+approvalRegistry.register('meeting_room', {
+  label: 'Meeting Room Booking',
+  icon: 'Video',
+  colour: 'purple',
+  module: 'Meetings',
+  permission: 'approval.act',
+  defaultSlaHours: 12,
+  referenceModel: 'Meeting',
+  renderSummary: (req) => {
+    const meta = req.metadata || {};
+    return `Room Booking: ${meta.roomName || 'Room'} — ${req.title}`;
+  },
+  fetchDetails: async (referenceId) => {
+    const meeting = await mongoose.model('Meeting').findById(referenceId)
+      .populate('organiser', 'personal.firstName personal.lastName employeeId')
+      .populate('room', 'name code capacity location');
+    return { type: 'meeting_room', meeting };
+  },
+  onApproved: async (approval) => {
+    const meeting = await mongoose.model('Meeting').findById(approval.referenceId);
+    if (meeting) {
+      meeting.roomBookingStatus = 'confirmed';
+      await meeting.save();
+      return meeting;
+    }
+  },
+  onRejected: async (approval) => {
+    const meeting = await mongoose.model('Meeting').findById(approval.referenceId);
+    if (meeting) {
+      meeting.roomBookingStatus = 'rejected';
+      await meeting.save();
+    }
+  },
+  onCancelled: async (approval) => {
+    const meeting = await mongoose.model('Meeting').findById(approval.referenceId);
+    if (meeting) {
+      meeting.roomBookingStatus = 'rejected';
+      await meeting.save();
+    }
+  },
+});

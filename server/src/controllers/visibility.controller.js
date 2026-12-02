@@ -12,6 +12,13 @@ import ActiveTimer from '../models/ActiveTimer.js';
 import TimeEntry from '../models/TimeEntry.js';
 import Task from '../models/Task.js';
 import Project from '../models/Project.js';
+import SupportTicket from '../models/SupportTicket.js';
+import KnowledgeArticle from '../models/KnowledgeArticle.js';
+import CompanyPolicy from '../models/CompanyPolicy.js';
+import CompanyFaq from '../models/CompanyFaq.js';
+import LibraryDocument from '../models/LibraryDocument.js';
+import Announcement from '../models/Announcement.js';
+import Meeting from '../models/Meeting.js';
 import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { logAudit } from '../middleware/audit.js';
 import {
@@ -877,7 +884,107 @@ export const globalSearch = async (req, res, next) => {
       .limit(20)
       .lean();
 
-    return sendSuccess(res, { employees, projects, tasks }, 'Search results retrieved');
+    // 4. Scoped Support Tickets (employees see ONLY own tickets; agents see allowed queue excl. Super Admin tickets)
+    const ticketQuery = {
+      mergedInto: null,
+      $or: [{ ticketNo: regex }, { subject: regex }, { category: regex }],
+    };
+    if (!viewer.isSuperAdmin) {
+      ticketQuery.isSuperAdminTicket = false;
+      const isAgentHr = viewer.roleKey === 'hr';
+      const isItAgent = viewer.roleKey === 'it_admin' || viewer.permissions?.includes('ticket.viewAll');
+      if (isAgentHr) {
+        // HR sees HR & general non-Super-Admin tickets
+      } else if (isItAgent) {
+        ticketQuery.$and = [
+          { $or: ticketQuery.$or },
+          {
+            $or: [
+              { requester: viewer.employeeId },
+              { isConfidential: false, team: 'it_admin' },
+              { isConfidential: false, assignee: viewer.employeeId },
+            ],
+          },
+        ];
+        delete ticketQuery.$or;
+      } else {
+        ticketQuery.requester = viewer.employeeId || new mongoose.Types.ObjectId();
+      }
+    }
+
+    const tickets = await SupportTicket.find(ticketQuery)
+      .select('ticketNo subject category status priority')
+      .limit(10)
+      .lean();
+
+    // 5. Knowledge Articles & FAQs & Policies
+    const [articles, faqs, policies] = await Promise.all([
+      KnowledgeArticle.find({ isPublished: true, $or: [{ title: regex }, { summary: regex }] })
+        .select('title category summary')
+        .limit(8)
+        .lean(),
+      CompanyFaq.find({ isPublished: true, $or: [{ question: regex }, { answer: regex }] })
+        .select('question category')
+        .limit(8)
+        .lean(),
+      CompanyPolicy.find({ isPublished: true, $or: [{ title: regex }, { summary: regex }] })
+        .select('title code category version')
+        .limit(8)
+        .lean(),
+    ]);
+
+    // 6. Scoped Documents (only docs permitted for viewer role & department)
+    const empRecord = viewer.employeeId ? await Employee.findById(viewer.employeeId).select('employment.department').lean() : null;
+    const empDeptStr = empRecord?.employment?.department ? String(empRecord.employment.department) : null;
+    const rawDocs = await LibraryDocument.find({ isArchived: false, $or: [{ title: regex }, { description: regex }] })
+      .select('title category allowedRoles allowedDepartments currentVersion')
+      .limit(15)
+      .lean();
+    const documents = rawDocs
+      .filter((d) => {
+        if (viewer.isSuperAdmin) return true;
+        const rOk = !d.allowedRoles?.length || d.allowedRoles.includes(viewer.roleKey);
+        const dOk = !d.allowedDepartments?.length || (empDeptStr && d.allowedDepartments.map(String).includes(empDeptStr));
+        return rOk && dOk;
+      })
+      .map(({ _id, title, category, currentVersion }) => ({ _id, title, category, currentVersion }));
+
+    // 7. Scoped Announcements (audience filtered)
+    const now = new Date();
+    const annFilter = {
+      $and: [
+        { $or: [{ publishAt: null }, { publishAt: { $lte: now } }] },
+        { $or: [{ expiresAt: null }, { expiresAt: { $gte: now } }] },
+        { title: regex },
+      ],
+    };
+    if (!viewer.isSuperAdmin && viewer.roleKey !== 'hr') {
+      const roleId = req.user?.role?._id || req.user?.role || null;
+      annFilter.$and.push({
+        $or: [
+          { audience: 'all' },
+          ...(empDeptStr ? [{ audience: 'department', department: empDeptStr }] : []),
+          ...(roleId ? [{ audience: 'role', role: roleId }] : []),
+          ...(viewer.employeeId ? [{ audience: 'selected', selectedEmployees: viewer.employeeId }] : []),
+        ],
+      });
+    }
+    const announcements = await Announcement.find(annFilter).select('title audience pinned').limit(8).lean();
+
+    // 8. Scoped Meetings (participants only unless Super Admin)
+    const meetingQuery = { title: regex };
+    if (!viewer.isSuperAdmin) {
+      meetingQuery.$or = viewer.employeeId
+        ? [{ organiser: viewer.employeeId }, { 'attendees.employee': viewer.employeeId }]
+        : [{ _id: new mongoose.Types.ObjectId() }];
+    }
+    const meetings = await Meeting.find(meetingQuery).select('title startAt endAt status locationType').limit(10).lean();
+
+    return sendSuccess(
+      res,
+      { employees, projects, tasks, tickets, articles, faqs, policies, documents, announcements, meetings },
+      'Search results retrieved'
+    );
   } catch (err) {
     next(err);
   }

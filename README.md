@@ -430,3 +430,31 @@ Illusory ERP uses one centralized policy engine ([`visibility.service.js`](serve
 - **`ViewAsSession`** (`viewassessions`): Tracks read-only impersonation sessions (`X-View-As-Session`). Indexes: `adminUser`, `targetUser`, `isActive`, `expiresAt`.
 - **Schema Additions**: `Employee.isProtected` (indexed, default `true` for Super Admins) and `User.privacyNoticeAcceptedAt`.
 
+---
+
+## 🛠️ Employee Self-Service Modules: Support, Utilities & Meetings
+
+### 1. Support Helpdesk (`/support`)
+- **Ticket Model (`SupportTicket`)**: Atomic series `IDS/TKT/<yy>/<0001>`, category-based team routing (`HR query` / `Attendance` / `Leave` / `Payroll` / `Policy` -> `hr`; `IT or access` / `Software or tools` / `Assets` -> `it_admin`; Super Admin tickets -> `super_admin`), confidential ticket support, SLA due calculation (`calculateSlaDueDate`) with studio working hours (`10:00–18:45 IST`) & active Odisha holidays, satisfaction rating (`1..5`), 7-day reopen window, internal agent notes hidden from employees, and rate-limited ticket creation (`25 / 15min`).
+- **Permissions**: `ticket.create`, `ticket.viewOwn`, `ticket.viewTeam`, `ticket.viewAll`, `ticket.manage`, `ticket.assign`, `ticket.configure`, `kb.manage`.
+
+### 2. Utilities (`/utilities`)
+- **Announcements**: Rich-text sanitized posts with `all`, `department`, `role`, and `selected` targeting, pinned flags, expiry dates, Cloudinary attachments, unread menu counter, optional acknowledgements, and **HR/Super-Admin-only read receipts**.
+- **Document Library**: Role & department scoped folders/files with versioning and short-lived HMAC-SHA256 signed download tokens (`POST /api/v1/utilities/documents/:id/signed-url` -> `GET /download?token=...`).
+- **Policy Hub**: Versioned policies (`CompanyPolicy`) with employee acknowledgement tracking (`"I have read and understood"`), HR completion report, and pending-acknowledgement reminders gated behind `AttendancePolicy.automationEnabled`. Includes sample placeholder *"Attendance and Leave Rule Book"* for HR to replace with the signed file.
+- **Calendar, FAQs & Directory**: Combined Holidays + Company Calendar + Day/Month-only Birthdays/Work Anniversaries, searchable FAQs + Quick Links, and visibility-scoped Public Card Directory (`/api/v1/utilities/directory`).
+- **Permissions**: `utilities.view`, `announcement.manage`, `document.manage`, `policy.manage`, `policy.acknowledge`, `calendar.manage`, `faq.manage`.
+
+### 3. Meetings & Rooms (`/meetings`)
+- **Meetings (`Meeting`, `MeetingRoom`)**: IST scheduling stored in UTC, recurrence (`none`, `daily`, `weekly`, `monthly`), room double-booking clash detection (`409 Conflict`), optional Approval Engine room workflow (`type: 'meeting_room'`), privacy-preserving Free-Slot Finder (`GET /api/v1/meetings/free-slots` exposes only `'busy'`, never reasons), attendee RSVP (`accepted`, `declined`, `proposed`), project links, minutes, and one-click Action Item to Project Task conversion.
+- **Permissions**: `meeting.create`, `meeting.viewOwn`, `meeting.viewAll`, `room.manage`, `room.book`.
+
+### URL & Role Access Table
+| Route / Path | Employee | Manager | HR | IT Admin | Super Admin |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `/support` | Own tickets + Raise + KB | Own tickets + Team view (`ticket.viewTeam`) + KB | Full non-SA Queue + Conf. HR + Settings + Reports | Non-conf IT Queue + KB | Everything incl. SA Tickets |
+| `/utilities/*` | Permitted Announcements, Docs, Policy Ack, Calendar, FAQs, Directory | Same + Team view | Full Create/Manage Announcements (w/ receipts), Docs, Policies (w/ reports), Calendar, FAQs | Permitted Docs + Utilities | Everything |
+| `/meetings` | My Meetings Calendar + Rooms + Busy Slots + RSVP + Action->Task | Same | Same + Room Manage | Same | All Studio Meetings (`meeting.viewAll`) + Room Manage |
+| `/notifications` | Own Notifications | Own Notifications | Own Notifications | Own Notifications | Own Notifications |
+
+

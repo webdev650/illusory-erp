@@ -50,6 +50,7 @@ const approvalRequestSchema = new mongoose.Schema(
         'comp_off',
         'letter',
         'goal',
+        'meeting_room',
         'other',
       ],
       index: true,
