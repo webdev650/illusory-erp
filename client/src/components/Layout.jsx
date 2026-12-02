@@ -13,8 +13,9 @@ export const Layout = () => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isCustomizeDrawerOpen, setIsCustomizeDrawerOpen] = useState(false);
   const { preferences } = usePreferences();
-  const { user, isViewAs, stopViewAs, acknowledgePrivacyNotice } = useAuth();
+  const { user, role, isViewAs, stopViewAs, acknowledgePrivacyNotice } = useAuth();
   const [ackLoading, setAckLoading] = useState(false);
+  const [ackError, setAckError] = useState('');
 
   const isCollapsed = preferences?.sidebarCollapsed ?? false;
   const displayViewAsName = user?.employee?.personal
@@ -23,16 +24,18 @@ export const Layout = () => {
 
   const showPrivacyNotice =
     Boolean(user) &&
+    role !== 'super_admin' &&
     !user.mustChangePassword &&
     !user.privacyNoticeAcceptedAt &&
     !isViewAs;
 
   const handleAckNotice = async () => {
     setAckLoading(true);
+    setAckError('');
     try {
       await acknowledgePrivacyNotice();
-    } catch {
-      // Ignore
+    } catch (err) {
+      setAckError(err?.response?.data?.message || 'Unable to save acknowledgement. Please try again.');
     } finally {
       setAckLoading(false);
     }
@@ -77,6 +80,11 @@ export const Layout = () => {
                 <strong>My Profile → Who can see my data</strong>.
               </p>
             </div>
+            {ackError && (
+              <p className="text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded-xl px-3 py-2">
+                {ackError}
+              </p>
+            )}
             <button
               type="button"
               disabled={ackLoading}
