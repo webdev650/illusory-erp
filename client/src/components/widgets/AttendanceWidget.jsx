@@ -222,6 +222,7 @@ export const AttendanceWidget = ({ onStatusChange }) => {
   const dayStatus = data?.dayStatus;
   const isClockedIn = Boolean(record?.checkIn);
   const isClockedOut = Boolean(record?.checkOut);
+  const isBreakEnabled = data?.breakPunchingEnabled !== false;
 
   // Check ongoing break
   const activeBreak = record?.breaks?.find((b) => !b.end);
@@ -421,7 +422,7 @@ export const AttendanceWidget = ({ onStatusChange }) => {
                   loading={actionLoading}
                   onClick={() => handlePunch('out')}
                   className={`font-bold py-2.5 min-h-[44px] ${
-                    data?.breakPunchingEnabled ? 'col-span-1' : 'col-span-2'
+                    isBreakEnabled ? 'col-span-1' : 'col-span-2'
                   }`}
                 >
                   {record?.checkIn
@@ -429,8 +430,8 @@ export const AttendanceWidget = ({ onStatusChange }) => {
                     : 'Clock Out'}
                 </Button>
 
-                {/* Break In / Break Out Secondary Toggle: Render ONLY when break punching is enabled */}
-                {data?.breakPunchingEnabled && (
+                {/* Break In / Break Out Secondary Toggle */}
+                {isBreakEnabled && (
                   !isOnBreak ? (
                     <Button
                       variant="secondary"
