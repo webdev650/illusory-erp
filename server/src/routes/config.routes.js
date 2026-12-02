@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { requireAuth } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/rbac.js';
 import {
   getRoleMenuConfigs,
   updateRoleMenuConfig,
@@ -22,6 +23,7 @@ router.get('/menu-access/my-menu', requireAuth, getMyMenuConfig);
 router.get('/greetings', requireAuth, getGreetings);
 router.post('/greetings', requireAuth, requirePermission(['user.manage', 'hr.access']), createGreeting);
 router.put('/greetings/:id', requireAuth, requirePermission(['user.manage', 'hr.access']), updateGreeting);
+router.patch('/greetings/:id', requireAuth, requirePermission(['user.manage', 'hr.access']), updateGreeting);
 router.delete('/greetings/:id', requireAuth, requirePermission(['user.manage', 'hr.access']), deleteGreeting);
 
 // Home greeting endpoint (open to any authenticated user)
