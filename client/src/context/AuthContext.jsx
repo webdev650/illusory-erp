@@ -69,6 +69,42 @@ export const AuthProvider = ({ children }) => {
     return res;
   };
 
+  const startViewAs = async ({ targetUserId, targetEmployeeId, reason = '' }) => {
+    const res = await api.post('/admin/view-as/start', {
+      targetUserId,
+      targetEmployeeId,
+      reason,
+    });
+    if (res.success && res.data?.sessionId) {
+      localStorage.setItem('viewAsSessionId', res.data.sessionId);
+      localStorage.removeItem('previewRole');
+      await fetchCurrentUser();
+    }
+    return res;
+  };
+
+  const stopViewAs = async () => {
+    const sessionId = localStorage.getItem('viewAsSessionId');
+    try {
+      await api.post('/admin/view-as/stop', { sessionId });
+    } catch {
+      // Ignore network errors when clearing session
+    } finally {
+      localStorage.removeItem('viewAsSessionId');
+      await fetchCurrentUser();
+    }
+  };
+
+  const acknowledgePrivacyNotice = async () => {
+    const res = await api.post('/visibility/acknowledge-notice');
+    if (res.success) {
+      setUser((prev) =>
+        prev ? { ...prev, privacyNoticeAcceptedAt: res.data?.privacyNoticeAcceptedAt || new Date().toISOString() } : null
+      );
+    }
+    return res;
+  };
+
   const changePassword = async (currentPassword, newPassword) => {
     const res = await api.post('/auth/change-password', {
       currentPassword,
@@ -83,6 +119,9 @@ export const AuthProvider = ({ children }) => {
 
   const role = user?.role?.key || 'employee';
   const permissions = user?.role?.permissions || [];
+  const isViewAs = Boolean(user?.isViewAs);
+  const viewAsSessionId = user?.viewAsSessionId || null;
+  const realUser = user?.realUser || null;
 
   const hasPermission = (key) => {
     if (!user) return false;
@@ -97,12 +136,18 @@ export const AuthProvider = ({ children }) => {
         user,
         role,
         permissions,
+        isViewAs,
+        viewAsSessionId,
+        realUser,
         loading,
         error,
         login,
         logout,
         logoutAll,
         reAuthenticate,
+        startViewAs,
+        stopViewAs,
+        acknowledgePrivacyNotice,
         changePassword,
         hasPermission,
         refreshUser: fetchCurrentUser,

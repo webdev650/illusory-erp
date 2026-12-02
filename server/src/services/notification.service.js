@@ -1,9 +1,34 @@
 import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
 import { sendEmail } from '../utils/mailer.js';
+import { canView } from './visibility.service.js';
 
-export const notifyUser = async ({ userId, title, message, link = '', type = 'system', email = null }) => {
+export const notifyUser = async ({
+  userId,
+  title,
+  message,
+  link = '',
+  type = 'system',
+  email = null,
+  subjectEmployeeId = null,
+  resource = 'notifications',
+}) => {
   try {
+    // Visibility guard: never deliver notifications that reveal hidden/protected subject data
+    if (subjectEmployeeId && userId) {
+      const targetUser = await User.findById(userId).populate('role', 'key permissions').lean();
+      if (targetUser) {
+        const check = await canView(
+          { user: targetUser, userRole: targetUser.role?.key || 'employee', permissions: targetUser.role?.permissions || [] },
+          subjectEmployeeId,
+          resource
+        );
+        if (!check.allowed) {
+          return null;
+        }
+      }
+    }
+
     const notification = await Notification.create({
       user: userId,
       title,
@@ -46,12 +71,12 @@ export const notifyUser = async ({ userId, title, message, link = '', type = 'sy
   }
 };
 
-export const notifyEmployee = async (employeeId, { title, message, link = '', type = 'system' }) => {
+export const notifyEmployee = async (employeeId, { title, message, link = '', type = 'system', subjectEmployeeId = null, resource = 'notifications' }) => {
   try {
     if (!employeeId) return null;
     const user = await User.findOne({ employee: employeeId }).select('_id email');
     if (user) {
-      return await notifyUser({ userId: user._id, title, message, link, type, email: user.email });
+      return await notifyUser({ userId: user._id, title, message, link, type, email: user.email, subjectEmployeeId, resource });
     }
   } catch (err) {
     console.warn(`[Notification Warning] Could not notify employee ${employeeId}:`, err.message);

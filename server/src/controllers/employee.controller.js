@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Employee } from '../models/Employee.js';
 import { User } from '../models/User.js';
 import { Role } from '../models/Role.js';
@@ -10,6 +11,17 @@ import { recalculatePolicyYearBalances } from '../services/settlement.service.js
 import { executeLifecycleAction } from '../services/employeeLifecycle.service.js';
 import { getOrgChartTree, auditEmployeeDataQuality } from '../services/employeeAudit.service.js';
 import { calculateProfileCompleteness } from '../utils/completeness.js';
+import {
+  canView,
+  projectRecord,
+  applySubjectFilter,
+  getVisibilitySettings,
+  getCoarseAvailabilityMap,
+  invalidateHierarchyCache,
+  logAccess,
+  sendVisibilityDenied,
+  toIdStr,
+} from '../services/visibility.service.js';
 
 // GET /api/v1/employees - List employees with filters & pagination
 export const listEmployees = async (req, res, next) => {
@@ -41,7 +53,7 @@ export const listEmployees = async (req, res, next) => {
     const limitNum = parseInt(limit, 10) || 10;
     const skip = (pageNum - 1) * limitNum;
 
-    const [total, rawEmployees] = await Promise.all([
+    const [total, rawEmployees, settings] = await Promise.all([
       Employee.countDocuments(query),
       Employee.find(query)
         .populate('employment.department', 'name code')
@@ -49,15 +61,26 @@ export const listEmployees = async (req, res, next) => {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limitNum),
+      getVisibilitySettings(),
     ]);
 
-    // Sanitize employee list (mask sensitive fields) and attach completeness %
-    const employees = rawEmployees.map((emp) => {
-      const sanitized = sanitizeEmployee(emp, req.permissions, false);
-      const completeness = calculateProfileCompleteness(emp);
-      sanitized.completeness = completeness;
-      return sanitized;
-    });
+    const availMap = settings.showAvailabilityStatus
+      ? await getCoarseAvailabilityMap(rawEmployees.map((e) => e._id))
+      : new Map();
+
+    // Project every employee strictly according to viewer's central visibility rights
+    const employees = await Promise.all(
+      rawEmployees.map(async (emp) => {
+        const projected = await projectRecord(req, emp._id, 'profile', emp, {
+          settings,
+          availabilityStatus: availMap.get(toIdStr(emp._id)) || null,
+        });
+        if (projected.visibilityScope !== 'public_card' && projected.visibilityScope !== 'org_chart_protected') {
+          projected.completeness = calculateProfileCompleteness(emp);
+        }
+        return projected;
+      })
+    );
 
     return sendSuccess(
       res,
@@ -124,6 +147,8 @@ export const updateMyProfile = async (req, res, next) => {
       .populate('employment.department', 'name code')
       .populate('employment.reportingManager', 'personal.firstName personal.lastName employeeId');
 
+    await invalidateHierarchyCache();
+
     await logAudit({
       req,
       action: 'UPDATE_OWN_PROFILE',
@@ -143,23 +168,37 @@ export const updateMyProfile = async (req, res, next) => {
 export const getEmployeeById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(404).json({ success: false, message: 'Resource not found' });
+    }
+
     const employee = await Employee.findOne({ _id: id, isDeleted: false })
       .populate('employment.department', 'name code')
       .populate('employment.reportingManager', 'personal.firstName personal.lastName employeeId');
 
     if (!employee) {
-      return sendError(res, 'Employee not found', 404);
+      return res.status(404).json({ success: false, message: 'Resource not found' });
     }
 
-    const isSelf = req.user.employee && String(req.user.employee) === String(employee._id);
-
-    // If an employee attempts to view another employee's profile without permission
-    if (!isSelf && !req.permissions.includes('*') && !req.permissions.includes('employee.read')) {
-      return sendError(res, 'Access denied. You can only view your own profile.', 403);
+    const check = await canView(req, id, 'profile');
+    if (!check.allowed) {
+      return sendVisibilityDenied(res, check);
     }
 
-    const sanitized = sanitizeEmployee(employee, req.permissions, isSelf);
-    return sendSuccess(res, sanitized, 'Employee retrieved successfully');
+    const isSelf = req.user.employee && toIdStr(req.user.employee) === toIdStr(employee._id);
+    if (req.userRole === 'super_admin' && !isSelf) {
+      await logAccess({
+        viewer: req,
+        subject: employee._id,
+        subjectEmail: employee.personal?.officialEmail || '',
+        resource: 'employee_profile',
+        action: 'view',
+        req,
+      });
+    }
+
+    const projected = await projectRecord(req, id, 'profile', employee);
+    return sendSuccess(res, projected, 'Employee retrieved successfully');
   } catch (error) {
     next(error);
   }
@@ -194,6 +233,8 @@ export const createEmployee = async (req, res, next) => {
       mustChangePassword: true,
       isActive: true,
     });
+
+    await invalidateHierarchyCache();
 
     await logAudit({
       req,
@@ -274,6 +315,8 @@ export const updateEmployee = async (req, res, next) => {
       .populate('employment.department', 'name code')
       .populate('employment.reportingManager', 'personal.firstName personal.lastName employeeId');
 
+    await invalidateHierarchyCache();
+
     await logAudit({
       req,
       action: 'UPDATE_EMPLOYEE',
@@ -303,6 +346,7 @@ export const deleteEmployee = async (req, res, next) => {
 
     // Deactivate linked User account
     await User.updateOne({ employee: id }, { isActive: false });
+    await invalidateHierarchyCache();
 
     await logAudit({
       req,
@@ -382,6 +426,7 @@ export const updateEmployeeStatus = async (req, res, next) => {
     } else {
       await User.updateOne({ employee: id }, { isActive: true });
     }
+    await invalidateHierarchyCache();
 
     await logAudit({
       req,
@@ -525,6 +570,7 @@ export const updateReportingManager = async (req, res, next) => {
     }
 
     await employee.save();
+    await invalidateHierarchyCache();
 
     await logAudit({
       req,
@@ -548,12 +594,13 @@ export const updateReportingManager = async (req, res, next) => {
 // GET /api/v1/employees/summary - Quick statistics for status chips
 export const getEmployeeSummary = async (req, res, next) => {
   try {
+    const baseFilter = await applySubjectFilter({ isDeleted: false }, '_id', req, 'dashboards');
     const [total, active, probation, notice, exited] = await Promise.all([
-      Employee.countDocuments({ isDeleted: false }),
-      Employee.countDocuments({ isDeleted: false, status: 'active' }),
-      Employee.countDocuments({ isDeleted: false, status: 'probation' }),
-      Employee.countDocuments({ isDeleted: false, status: 'notice' }),
-      Employee.countDocuments({ isDeleted: false, status: { $in: ['resigned', 'terminated', 'inactive'] } }),
+      Employee.countDocuments({ ...baseFilter }),
+      Employee.countDocuments({ ...baseFilter, status: 'active' }),
+      Employee.countDocuments({ ...baseFilter, status: 'probation' }),
+      Employee.countDocuments({ ...baseFilter, status: 'notice' }),
+      Employee.countDocuments({ ...baseFilter, status: { $in: ['resigned', 'terminated', 'inactive'] } }),
     ]);
 
     return sendSuccess(res, { total, active, probation, notice, exited }, 'Employee summary retrieved');
@@ -597,12 +644,21 @@ export const revealSensitiveField = async (req, res, next) => {
     const { id } = req.params;
     const { field, reason } = req.body;
 
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(404).json({ success: false, message: 'Resource not found' });
+    }
+
     if (!reason || !reason.trim()) {
       return sendError(res, 'A justification reason is mandatory to reveal sensitive data', 400);
     }
 
-    const employee = await Employee.findById(id);
-    if (!employee) return sendError(res, 'Employee not found', 404);
+    const check = await canView(req, id, 'sensitive_fields');
+    if (!check.allowed) {
+      return sendVisibilityDenied(res, check);
+    }
+
+    const employee = await Employee.findOne({ _id: id, isDeleted: false });
+    if (!employee) return res.status(404).json({ success: false, message: 'Resource not found' });
 
     let revealedValue = '';
     if (field === 'aadhaar') revealedValue = employee.statutory?.aadhaar;
@@ -619,6 +675,17 @@ export const revealSensitiveField = async (req, res, next) => {
       changes: { field, reason },
     });
 
+    await logAccess({
+      viewer: req,
+      subject: employee._id,
+      subjectEmail: employee.personal?.officialEmail || '',
+      resource: `sensitive_fields.${field}`,
+      action: 'reveal',
+      reason: reason.trim(),
+      isSensitiveReveal: true,
+      req,
+    });
+
     return sendSuccess(res, { field, value: revealedValue }, 'Sensitive field revealed');
   } catch (err) {
     next(err);
@@ -628,7 +695,7 @@ export const revealSensitiveField = async (req, res, next) => {
 // GET /api/v1/employees/orgchart - Get hierarchy tree
 export const getOrgChart = async (req, res, next) => {
   try {
-    const data = await getOrgChartTree();
+    const data = await getOrgChartTree(req);
     return sendSuccess(res, data, 'Organization chart hierarchy retrieved');
   } catch (err) {
     next(err);

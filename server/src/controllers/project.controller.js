@@ -4,6 +4,7 @@ import Task from '../models/Task.js';
 import Employee from '../models/Employee.js';
 import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { logAudit } from '../middleware/audit.js';
+import { visibleSubjectIds, toIdStr } from '../services/visibility.service.js';
 
 /**
  * Mask budget, billing rates, and milestone amounts if user lacks project.viewBudget
@@ -134,20 +135,35 @@ export const getProjects = async (req, res, next) => {
 
     const query = { isDeleted: false };
 
-    // RBAC: If user only has project.readOwn, restrict to projects they manage or are member of
-    const hasFullRead =
-      req.permissions?.includes('*') || req.permissions?.includes('project.read');
-    if (!hasFullRead) {
-      if (!req.user?.employee) {
-        return sendSuccess(res, 'No projects found', {
-          projects: [],
-          pagination: { total: 0, page: 1, limit: 20, pages: 0 },
-        });
+    // RBAC + Visibility:
+    // - Super Admin sees all projects.
+    // - HR cannot view projects owned by protected/Super Admin subjects unless explicitly a member.
+    // - Managers & Employees see projects they manage or belong to.
+    const isSuperAdmin = req.userRole === 'super_admin' || req.permissions?.includes('*');
+    const isHR = req.userRole === 'hr';
+    const userEmpId = req.user?.employee?._id || req.user?.employee;
+
+    if (!isSuperAdmin) {
+      if (isHR) {
+        const scope = await visibleSubjectIds(req, 'projects');
+        if (scope.protectedIds?.length > 0) {
+          query.$or = [
+            { projectManager: { $nin: scope.protectedIds } },
+            ...(userEmpId ? [{ 'members.employee': userEmpId }, { projectManager: userEmpId }] : []),
+          ];
+        }
+      } else {
+        if (!userEmpId) {
+          return sendSuccess(res, 'No projects found', {
+            projects: [],
+            pagination: { total: 0, page: 1, limit: 20, pages: 0 },
+          });
+        }
+        query.$or = [
+          { projectManager: userEmpId },
+          { 'members.employee': userEmpId },
+        ];
       }
-      query.$or = [
-        { projectManager: req.user.employee },
-        { 'members.employee': req.user.employee },
-      ];
     }
 
     if (status) query.status = status;
@@ -358,19 +374,24 @@ export const getProjectById = async (req, res, next) => {
       .lean();
 
     if (!project) {
-      return sendError(res, 'Project not found', 404);
+      return res.status(404).json({ success: false, message: 'Resource not found' });
     }
 
-    // RBAC: Check if user has permission to view this project
-    const hasFullRead =
-      req.permissions?.includes('*') || req.permissions?.includes('project.read');
-    if (!hasFullRead) {
-      const userEmpId = req.user?.employee?.toString();
-      const isManager = project.projectManager?._id?.toString() === userEmpId;
-      const isMember = project.members?.some(
-        (m) => m.employee?._id?.toString() === userEmpId
+    const isSuperAdmin = req.userRole === 'super_admin' || req.permissions?.includes('*');
+    const isHR = req.userRole === 'hr';
+    const userEmpId = toIdStr(req.user?.employee);
+    const isManager = toIdStr(project.projectManager?._id) === userEmpId;
+    const isMember = project.members?.some((m) => toIdStr(m.employee?._id) === userEmpId);
+
+    if (!isSuperAdmin) {
+      const scope = await visibleSubjectIds(req, 'projects');
+      const isProtectedOwned = scope.protectedIds?.some(
+        (pid) => toIdStr(pid) === toIdStr(project.projectManager?._id)
       );
-      if (!isManager && !isMember) {
+      if (isProtectedOwned && !isManager && !isMember) {
+        return res.status(404).json({ success: false, message: 'Resource not found' });
+      }
+      if (!isHR && !isManager && !isMember) {
         return sendError(res, 'You do not have access to view this project', 403);
       }
     }

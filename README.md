@@ -407,3 +407,26 @@ A confidential, multi-perspective performance evaluation and OKR goal management
   - Step 2: 300-character explanation box (mandatory for *Other*).
 - **Frozen Timestamp Preservation**: Submitting the late reason creates the `AttendanceLog` using the frozen timestamp of the initial button press, ensuring the employee is not further penalized for time spent completing the modal.
 - **Notice on 2nd Monthly Late Entry**: Displays a supportive studio advisory alerting the employee when this is their second late clock-in for the current calendar month.
+
+---
+
+## 🛡️ Central Visibility System & Privacy Architecture
+
+Illusory ERP uses one centralized policy engine ([`visibility.service.js`](server/src/services/visibility.service.js)) across every module (attendance, breaks, leave, tasks, projects, timesheets, dashboards, profiles, documents, requests, warnings, performance, reports, search, notifications, org chart, and exports). Roles continue to control what **actions** a user can perform, while the visibility engine decides **whose data** they can see.
+
+### Visibility Matrix (Source of Truth)
+
+| Subject \ Viewer | Super Admin | HR | Manager | Employee | Outsider |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Self** | Full access | Full access | Full access | Full access | `403` Denied |
+| **Direct / Indirect Report** | Full access | Full non-sensitive HR access *(no payroll approval/security)* | Attendance, breaks, leave, WFH, shared tasks/projects, timesheets, goals, 1:1s, approvals *(no salary, bank/statutory, documents, HR warnings)*; indirect controlled by `managerSeesIndirect` | Public card + shared project tasks/roles only (`403` on attendance/leave/private) | `403` Denied |
+| **Other Team / Regular Staff** | Full access | Full non-sensitive HR access | Public card + shared project tasks only (`403` elsewhere) | Public card + shared project tasks only (`403` elsewhere) | `403` Denied |
+| **Super Admin / `isProtected`** | Full access *(View-As requires reason; sensitive fields audited)* | **404 Hidden** across attendance, breaks, leave, tasks, projects, timesheets, docs, warnings, perf, dashboards, search, exports, audit, notifications *(Org Chart shows name + designation card only)* | **404 Hidden** everywhere *(except Org Chart card & tasks directly assigned/mentioned)* | **404 Hidden** everywhere *(except Org Chart card & tasks directly assigned/mentioned)* | `404` Hidden |
+
+### Collections & Indexes Added
+- **`VisibilitySettings`** (`visibilitysettings`): Stores `managerSeesIndirect`, `showAvailabilityStatus`, `publicCardFields`, `minAggregateGroupSize` (`>= 3`), and legal/employee notices. Index: `key` (unique).
+- **`ManagerHierarchy`** (`managerhierarchies`): Precomputed loop-safe direct/indirect report tree + protection flags invalidated automatically on manager, status, or role changes. Indexes: `employee` (unique), `reportingManager`, `roleKey`, `isProtectedSubject`, `directReports`, `allReports`.
+- **`AccessLog`** (`accesslogs`): Records every Super Admin profile view, Live Activity view, View-As session, and sensitive-field reveal. Indexes: `{ subject: 1, createdAt: -1 }`, `{ viewer: 1, createdAt: -1 }`, `{ createdAt: -1 }`, `{ subject: 1, isSensitiveReveal: 1, createdAt: -1 }`.
+- **`ViewAsSession`** (`viewassessions`): Tracks read-only impersonation sessions (`X-View-As-Session`). Indexes: `adminUser`, `targetUser`, `isActive`, `expiresAt`.
+- **Schema Additions**: `Employee.isProtected` (indexed, default `true` for Super Admins) and `User.privacyNoticeAcceptedAt`.
+

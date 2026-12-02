@@ -3,6 +3,7 @@ import { Employee } from '../models/Employee.js';
 import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { createApprovalRequest } from '../services/approval.service.js';
 import { logAudit } from '../middleware/audit.js';
+import { applySubjectFilter } from '../services/visibility.service.js';
 
 // POST /api/v1/hr/remote-work/apply
 export const applyRemoteWork = async (req, res, next) => {
@@ -120,6 +121,8 @@ export const getAllRemoteWorkRequests = async (req, res, next) => {
       if (from) filter.fromDate.$gte = new Date(from);
       if (to) filter.fromDate.$lte = new Date(to);
     }
+
+    await applySubjectFilter(filter, 'employee', req, 'remote_work');
 
     const requests = await RemoteWorkRequest.find(filter)
       .populate('employee', 'personal.firstName personal.lastName employeeId employment.designation')

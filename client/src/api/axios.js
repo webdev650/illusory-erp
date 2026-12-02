@@ -14,6 +14,15 @@ const api = axios.create({
   },
 });
 
+// Attach View-As read-only session header if active
+api.interceptors.request.use((config) => {
+  const vaSession = typeof window !== 'undefined' ? localStorage.getItem('viewAsSessionId') : null;
+  if (vaSession) {
+    config.headers['X-View-As-Session'] = vaSession;
+  }
+  return config;
+});
+
 let isRefreshing = false;
 let failedQueue = [];
 

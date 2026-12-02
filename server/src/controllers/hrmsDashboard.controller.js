@@ -3,6 +3,7 @@ import { Employee } from '../models/Employee.js';
 import { Warning } from '../models/Warning.js';
 import { MoodCheckin } from '../models/MoodCheckin.js';
 import * as dashboardService from '../services/hrmsDashboard.service.js';
+import { visibleSubjectIds, applySubjectFilter, canView, sendVisibilityDenied } from '../services/visibility.service.js';
 
 // In-Memory 60-second Cache
 const CACHE_TTL_MS = 60 * 1000;
@@ -34,33 +35,31 @@ export const invalidateDashboardCache = () => {
  * Resolve employee scope based on user role
  */
 const resolveScope = async (req) => {
-  const roleKey = req.user?.role?.key;
+  const roleKey = req.userRole || req.user?.role?.key;
 
   // Employees have NO access to aggregate HRMS analytics
   if (roleKey === 'employee') {
     throw { statusCode: 403, message: 'Access denied. HRMS Dashboard requires HR or Management permissions.' };
   }
 
-  // Super Admin, Admin, and HR have organization-wide visibility
-  if (['super_admin', 'admin', 'hr'].includes(roleKey)) {
+  // Super Admin has organization-wide visibility
+  if (roleKey === 'super_admin' || roleKey === 'admin') {
     return { isHRAdmin: true, teamEmployeeIds: null };
   }
 
-  // Project Managers have access to their direct reports
-  if (roleKey === 'project_manager') {
-    const managerEmpId = req.user?.employee?._id || req.user?.employee;
-    if (!managerEmpId) {
-      return { isHRAdmin: false, teamEmployeeIds: [] };
-    }
-    const reports = await Employee.find(
-      { 'employment.reportingManager': managerEmpId, isDeleted: false },
-      '_id'
-    );
-    const teamIds = [managerEmpId.toString(), ...reports.map((r) => r._id.toString())];
-    return { isHRAdmin: false, teamEmployeeIds: teamIds };
+  // HR sees all non-Super-Admin / non-protected subjects
+  if (roleKey === 'hr') {
+    const filter = await applySubjectFilter({ isDeleted: false }, '_id', req, 'dashboards');
+    const emps = await Employee.find(filter, '_id').lean();
+    return { isHRAdmin: true, teamEmployeeIds: emps.map((e) => e._id.toString()) };
   }
 
-  // Default fallback
+  // Managers see reporting line (respecting managerSeesIndirect) excluding protected subjects
+  const scope = await visibleSubjectIds(req, 'dashboards');
+  if (scope.mode === 'filter') {
+    return { isHRAdmin: false, teamEmployeeIds: scope.ids.map((id) => id.toString()) };
+  }
+
   throw { statusCode: 403, message: 'Forbidden' };
 };
 
@@ -292,11 +291,26 @@ export const recordMoodCheckin = async (req, res, next) => {
  */
 export const getWarnings = async (req, res, next) => {
   try {
-    const { isHRAdmin, teamEmployeeIds } = await resolveScope(req);
+    const roleKey = req.userRole || req.user?.role?.key;
+    const myEmpId = req.user?.employee?._id || req.user?.employee;
     const query = {};
-    if (!isHRAdmin && teamEmployeeIds) {
-      query.employee = { $in: teamEmployeeIds };
+
+    if (roleKey === 'super_admin' || roleKey === 'admin') {
+      // Full access
+    } else if (roleKey === 'hr') {
+      await applySubjectFilter(query, 'employee', req, 'warnings');
+    } else if (['manager', 'project_manager'].includes(roleKey)) {
+      // Managers can see only warnings they raised (plus warnings issued to themselves)
+      query.$or = [
+        { issuedBy: req.user._id },
+        ...(myEmpId ? [{ employee: myEmpId }] : []),
+      ];
+    } else {
+      // Employees see only issued items belonging to themselves
+      if (!myEmpId) return sendSuccess(res, [], 'Warnings retrieved');
+      query.employee = myEmpId;
     }
+
     if (req.query.type) query.type = req.query.type;
     if (req.query.status) query.status = req.query.status;
 

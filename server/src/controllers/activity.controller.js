@@ -16,6 +16,12 @@ import {
   getExpectedWeekHours,
 } from '../services/activity.service.js';
 import { notifyEmployee } from '../services/notification.service.js';
+import {
+  canView,
+  applySubjectFilter,
+  sendVisibilityDenied,
+  toIdStr,
+} from '../services/visibility.service.js';
 
 // Zod schemas
 const timeEntrySchema = z.object({
@@ -47,41 +53,24 @@ const timeEntrySchema = z.object({
 });
 
 /**
- * Helper to check team read permission
+ * Helper to check team read permission via central visibility engine
  */
-const canReadEmployeeTime = async (req, targetEmployeeId) => {
-  const targetIdStr = targetEmployeeId?.toString();
-  const userEmpId = req.user?.employee?.toString();
+const checkEmployeeTimeVisibility = async (req, targetEmployeeId) => {
+  const directCheck = await canView(req, targetEmployeeId, 'timesheets');
+  if (directCheck.allowed) return { allowed: true };
 
-  // Own time
-  if (userEmpId && userEmpId === targetIdStr) return true;
-
-  // Super Admin / Admin / HR with readAll
-  if (
-    req.permissions?.includes('*') ||
-    req.permissions?.includes('activity.readAll') ||
-    ['super_admin', 'admin', 'hr'].includes(req.userRole)
-  ) {
-    return true;
-  }
-
-  // Manager or PM with readTeam
-  if (req.permissions?.includes('activity.readTeam') && userEmpId) {
-    // 1. Check if user is reporting manager
-    const emp = await Employee.findById(targetIdStr).select('employment.reportingManager');
-    if (emp?.employment?.reportingManager?.toString() === userEmpId) return true;
-
-    // 2. Check if user is PM of a project target belongs to
+  // PM with activity.readTeam can read non-protected project member time
+  const userEmpId = toIdStr(req.user?.employee);
+  if (req.permissions?.includes('activity.readTeam') && userEmpId && directCheck.statusCode !== 404) {
     const managedProjects = await Project.find({
       projectManager: userEmpId,
       isDeleted: false,
-      'members.employee': targetIdStr,
+      'members.employee': targetEmployeeId,
     }).select('_id');
-
-    if (managedProjects.length > 0) return true;
+    if (managedProjects.length > 0) return { allowed: true };
   }
 
-  return false;
+  return directCheck;
 };
 
 // ==========================================
@@ -117,16 +106,15 @@ export const getTimeEntries = async (req, res, next) => {
       ['super_admin', 'admin', 'hr'].includes(req.userRole);
 
     if (employee) {
-      const allowed = await canReadEmployeeTime(req, employee);
-      if (!allowed) {
-        return sendError(res, 'Access denied. You cannot view time logs for this employee.', 403);
+      const check = await checkEmployeeTimeVisibility(req, employee);
+      if (!check.allowed) {
+        return sendVisibilityDenied(res, check);
       }
       query.employee = employee;
     } else if (!hasReadAll) {
-      if (!userEmpId) {
-        return sendSuccess(res, 'No entries found', { entries: [], pagination: { total: 0 } });
-      }
-      query.employee = userEmpId;
+      await applySubjectFilter(query, 'employee', req, 'timesheets');
+    } else {
+      await applySubjectFilter(query, 'employee', req, 'timesheets');
     }
 
     if (project) query.project = project;

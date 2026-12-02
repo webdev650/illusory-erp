@@ -17,6 +17,7 @@ import { HRDashboard } from './pages/HRDashboard';
 import { Approvals } from './pages/Approvals';
 import { MyProfile } from './pages/MyProfile';
 import { Configurations } from './pages/Configurations';
+import { LiveActivityBoard } from './pages/LiveActivityBoard';
 import { ComingSoon } from './pages/ComingSoon';
 import { Clients } from './pages/Clients';
 import { Projects } from './pages/Projects';
@@ -383,6 +384,16 @@ export const App = () => {
           element={
             <ProtectedRoute requiredPermission="user.manage">
               <Configurations />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Super Admin Live Activity Board */}
+        <Route
+          path="admin/live-activity"
+          element={
+            <ProtectedRoute requiredPermission="user.manage">
+              <LiveActivityBoard />
             </ProtectedRoute>
           }
         />

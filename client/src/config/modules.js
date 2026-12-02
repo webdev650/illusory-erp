@@ -509,7 +509,25 @@ export const ERP_MODULES = [
     path: '/configurations',
     status: 'live',
     requiredPermission: 'user.manage',
-    description: 'User access controls, dynamic role permissions matrix, and department management',
+    description: 'User access controls, dynamic role permissions matrix, visibility rules, and department management',
+    children: [
+      {
+        key: 'config-home',
+        label: 'System & Visibility Settings',
+        icon: 'Settings',
+        path: '/configurations',
+        status: 'live',
+        requiredPermission: 'user.manage',
+      },
+      {
+        key: 'admin-live-activity',
+        label: 'Live Activity Board',
+        icon: 'TrendingUp',
+        path: '/admin/live-activity',
+        status: 'live',
+        requiredPermission: 'user.manage',
+      },
+    ],
   },
   {
     key: 'meetings',

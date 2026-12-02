@@ -13,6 +13,7 @@ import {
   evaluateUrgency,
   getApprovalEmployeeContext,
 } from '../services/approvalEscalation.service.js';
+import { applySubjectFilter, visibleSubjectIds } from '../services/visibility.service.js';
 
 /**
  * 1. GET Universal Approvals Inbox
@@ -96,19 +97,19 @@ export const getApprovalInbox = async (req, res, next) => {
         return sendError(res, 'Access denied: All Pending queue restricted to HR and Super Admin', 403);
       }
       query.status = 'pending';
+      await applySubjectFilter(query, 'requestedBy', req, 'approvals');
     } else if (tab === 'my_team') {
       if (!myEmpId) {
         return sendSuccess(res, { requests: [], pagination: { total: 0, page: 1, pages: 1 } }, 'No team requests');
       }
-      const directReports = await Employee.find({
-        'employment.reportingManager': myEmpId,
-        isDeleted: false,
-      }).select('_id');
-      const reportIds = directReports.map((r) => r._id);
-      query.requestedBy = { $in: reportIds };
+      const scope = await visibleSubjectIds(req, 'approvals');
+      const teamIds = (scope.ids || []).filter((id) => String(id) !== String(myEmpId));
+      query.requestedBy = { $in: teamIds };
     } else if (tab === 'history') {
       query.status = { $in: ['approved', 'rejected', 'cancelled', 'returned'] };
-      if (!isSuperAdmin && !isHR) {
+      if (isHR) {
+        await applySubjectFilter(query, 'requestedBy', req, 'approvals');
+      } else if (!isSuperAdmin) {
         // Non-admin sees history where they requested or acted
         const orClauses = [];
         if (myEmpId) orClauses.push({ requestedBy: myEmpId }, { 'steps.actedBy': req.user._id });

@@ -6,6 +6,7 @@ import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { countWorkingDays } from '../utils/dateUtils.js';
 import { createApprovalRequest } from '../services/approval.service.js';
 import { logAudit } from '../middleware/audit.js';
+import { applySubjectFilter, getVisibilitySettings } from '../services/visibility.service.js';
 
 // GET /api/v1/hr/leave/types
 export const getLeaveTypes = async (req, res, next) => {
@@ -258,16 +259,38 @@ export const getLeaveCalendar = async (req, res, next) => {
     const start = new Date(targetYear, targetMonth, 1);
     const end = new Date(targetYear, targetMonth + 1, 0, 23, 59, 59);
 
-    const leaves = await LeaveRequest.find({
+    const roleKey = req.userRole || req.user?.role?.key;
+    const settings = await getVisibilitySettings();
+
+    // HR/Manager/SuperAdmin use strict visibility scope; regular employees only see coarse availability (never reasons or protected Super Admin)
+    const query = {
       status: 'approved',
       fromDate: { $lte: end },
       toDate: { $gte: start },
-    })
-      .populate('employee', 'personal.firstName personal.lastName employeeId employment.designation employment.department')
-      .populate('leaveType', 'name code')
-      .sort({ fromDate: 1 });
+    };
 
-    return sendSuccess(res, leaves);
+    if (['super_admin', 'hr', 'manager', 'project_manager'].includes(roleKey)) {
+      await applySubjectFilter(query, 'employee', req, 'leave');
+      const leaves = await LeaveRequest.find(query)
+        .populate('employee', 'personal.firstName personal.lastName employeeId employment.designation employment.department')
+        .populate('leaveType', 'name code')
+        .sort({ fromDate: 1 });
+      return sendSuccess(res, leaves);
+    }
+
+    // Employee role: exclude protected Super Admins and strip reasons/leaveType details
+    await applySubjectFilter(query, 'employee', { user: req.user, userRole: 'hr', permissions: [] }, 'leave');
+    const leaves = await LeaveRequest.find(query)
+      .populate('employee', 'personal.firstName personal.lastName employeeId employment.designation employment.department')
+      .select('employee fromDate toDate isHalfDay status')
+      .sort({ fromDate: 1 })
+      .lean();
+
+    const sanitized = settings.showAvailabilityStatus
+      ? leaves.map((l) => ({ ...l, leaveType: { name: 'On Leave', code: 'LEAVE' }, reason: '' }))
+      : leaves.filter((l) => String(l.employee?._id) === String(req.user.employee?._id || req.user.employee));
+
+    return sendSuccess(res, sanitized);
   } catch (err) {
     next(err);
   }
@@ -282,11 +305,16 @@ export const getAllLeaveRequests = async (req, res, next) => {
     if (status) query.status = status;
 
     if (department) {
-      const deptEmps = await Employee.find({
-        'employment.department': department,
-        isDeleted: false,
-      }).select('_id');
+      const deptFilter = await applySubjectFilter(
+        { 'employment.department': department, isDeleted: false },
+        '_id',
+        req,
+        'leave'
+      );
+      const deptEmps = await Employee.find(deptFilter).select('_id');
       query.employee = { $in: deptEmps.map((e) => e._id) };
+    } else {
+      await applySubjectFilter(query, 'employee', req, 'leave');
     }
 
     const pageNum = parseInt(page, 10);

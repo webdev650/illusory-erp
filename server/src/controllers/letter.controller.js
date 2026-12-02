@@ -16,6 +16,11 @@ import {
   getNextLetterRefNo,
   seedStandardTemplates,
 } from '../services/letterIssuance.service.js';
+import {
+  canView,
+  applySubjectFilter,
+  sendVisibilityDenied,
+} from '../services/visibility.service.js';
 
 /**
  * 1. GET /api/v1/letters/templates - List all letter templates
@@ -240,16 +245,21 @@ export const listLetters = async (req, res, next) => {
     const myEmpId = req.user.employee?._id;
 
     let query = {};
-    if (!isSuperAdmin && !isHR) {
-      // Employees see only letters issued to themselves
+    if (employeeId) {
+      const check = await canView(req, employeeId, 'letters');
+      if (!check.allowed) return sendVisibilityDenied(res, check);
+      query.employee = employeeId;
+    } else if (!isSuperAdmin && !isHR) {
+      // Employees / managers see letters issued to themselves or scoped
       if (!myEmpId) return sendSuccess(res, { letters: [], total: 0 });
       query.employee = myEmpId;
       query.status = { $in: ['issued', 'revoked'] };
+    } else {
+      await applySubjectFilter(query, 'employee', req, 'letters');
     }
 
     if (status) query.status = status;
     if (category) query.category = category;
-    if (employeeId && (isSuperAdmin || isHR)) query.employee = employeeId;
 
     const pageNum = parseInt(page, 10) || 1;
     const limitNum = parseInt(limit, 10) || 20;
@@ -289,7 +299,10 @@ export const getLetterById = async (req, res, next) => {
       .populate('template')
       .populate('issuedBy', 'email');
 
-    if (!letter) return sendError(res, 'Letter record not found', 404);
+    if (!letter) return res.status(404).json({ success: false, message: 'Resource not found' });
+
+    const check = await canView(req, letter.employee?._id || letter.employee, 'letters');
+    if (!check.allowed) return sendVisibilityDenied(res, check);
 
     return sendSuccess(res, letter, 'Letter retrieved successfully');
   } catch (err) {
@@ -307,7 +320,10 @@ export const streamLetterPdf = async (req, res, next) => {
       .populate('template')
       .populate('employee');
 
-    if (!letter) return sendError(res, 'Letter not found', 404);
+    if (!letter) return res.status(404).json({ success: false, message: 'Resource not found' });
+
+    const check = await canView(req, letter.employee?._id || letter.employee, 'letters');
+    if (!check.allowed) return sendVisibilityDenied(res, check);
 
     const verificationUrl = `${req.protocol}://${req.get('host')}/api/v1/verify/${letter.verificationToken}`;
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../api/axios';
+import { useAuth } from '../../context/AuthContext';
 import { Card, Button, Badge } from '../ui';
 import RemoteWorkModal from '../modals/RemoteWorkModal';
 import AttendanceRegularizeModal from '../modals/AttendanceRegularizeModal';
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 
 export const AttendanceWidget = ({ onStatusChange }) => {
+  const { isViewAs } = useAuth();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -152,6 +154,13 @@ export const AttendanceWidget = ({ onStatusChange }) => {
 
   // Actions
   const handlePunch = async (type, bypassEarlyCheck = false) => {
+    if (isViewAs) {
+      setMsg({
+        type: 'error',
+        text: 'Viewing as user — read only mode. Punching is disabled.',
+      });
+      return;
+    }
     // Check internet connection
     if (!navigator.onLine) {
       setMsg({

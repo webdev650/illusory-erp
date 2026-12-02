@@ -1,34 +1,74 @@
 import mongoose from 'mongoose';
 import { Employee } from '../models/Employee.js';
 import { Department } from '../models/Department.js';
+import { ManagerHierarchy } from '../models/ManagerHierarchy.js';
 import { calculateProfileCompleteness } from '../utils/completeness.js';
+import { getVisibilitySettings, resolveViewer, toIdStr } from './visibility.service.js';
 
 /**
- * Builds organization chart hierarchy tree
+ * Builds organization chart hierarchy tree.
+ * Shows Super Admin / protected subjects as a name and designation card only to non-Super-Admins.
  */
-export const getOrgChartTree = async () => {
-  const employees = await Employee.find({ isDeleted: false, status: { $ne: 'inactive' } })
-    .populate('employment.department', 'name code')
-    .populate('employment.reportingManager', 'personal.firstName personal.lastName employeeId')
-    .select('employeeId personal.firstName personal.lastName personal.photo employment status');
+export const getOrgChartTree = async (reqOrViewer = null) => {
+  const viewer = reqOrViewer ? await resolveViewer(reqOrViewer) : { isSuperAdmin: true };
+  const settings = await getVisibilitySettings();
+
+  const [employees, hierarchyDocs] = await Promise.all([
+    Employee.find({ isDeleted: false, status: { $ne: 'inactive' } })
+      .populate('employment.department', 'name code')
+      .populate('employment.reportingManager', 'personal.firstName personal.lastName employeeId')
+      .select('employeeId personal.firstName personal.lastName personal.photo employment status isProtected')
+      .lean(),
+    ManagerHierarchy.find({}).select('employee isProtectedSubject roleKey').lean(),
+  ]);
+
+  const protectedSet = new Set(
+    hierarchyDocs.filter((h) => h.isProtectedSubject).map((h) => toIdStr(h.employee))
+  );
 
   const employeeMap = new Map();
   const unassigned = [];
 
-  // Map by ID
   employees.forEach((emp) => {
-    employeeMap.set(String(emp._id), {
-      id: emp._id,
-      code: emp.employeeId,
-      name: `${emp.personal?.firstName} ${emp.personal?.lastName}`,
-      designation: emp.employment?.designation || 'Staff',
-      department: emp.employment?.department?.name || 'General',
-      departmentCode: emp.employment?.department?.code || 'GEN',
-      photo: emp.personal?.photo?.url || '',
-      status: emp.status,
-      managerId: emp.employment?.reportingManager ? String(emp.employment.reportingManager._id || emp.employment.reportingManager) : null,
-      children: [],
-    });
+    const eid = toIdStr(emp._id);
+    const isProtected = Boolean(emp.isProtected) || protectedSet.has(eid);
+    const showProtectedMinimalCard = isProtected && !viewer.isSuperAdmin;
+
+    if (showProtectedMinimalCard) {
+      // Super Admin / Protected org chart card: ONLY name and designation card
+      employeeMap.set(eid, {
+        id: emp._id,
+        code: emp.employeeId,
+        name: `${emp.personal?.firstName || ''} ${emp.personal?.lastName || ''}`.trim(),
+        designation: emp.employment?.designation || 'Executive',
+        department: null,
+        departmentCode: null,
+        photo: '',
+        status: null,
+        isProtectedCard: true,
+        managerId: emp.employment?.reportingManager
+          ? String(emp.employment.reportingManager._id || emp.employment.reportingManager)
+          : null,
+        children: [],
+      });
+    } else {
+      const fields = settings.publicCardFields || {};
+      employeeMap.set(eid, {
+        id: emp._id,
+        code: emp.employeeId,
+        name: `${emp.personal?.firstName || ''} ${emp.personal?.lastName || ''}`.trim(),
+        designation: fields.designation !== false ? emp.employment?.designation || 'Staff' : '',
+        department: fields.department !== false ? emp.employment?.department?.name || 'General' : '',
+        departmentCode: fields.department !== false ? emp.employment?.department?.code || 'GEN' : '',
+        photo: fields.photo !== false ? emp.personal?.photo?.url || '' : '',
+        status: emp.status,
+        isProtectedCard: isProtected,
+        managerId: emp.employment?.reportingManager
+          ? String(emp.employment.reportingManager._id || emp.employment.reportingManager)
+          : null,
+        children: [],
+      });
+    }
   });
 
   const roots = [];

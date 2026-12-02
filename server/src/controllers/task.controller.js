@@ -8,6 +8,7 @@ import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { logAudit } from '../middleware/audit.js';
 import { recalculateProjectProgress } from './project.controller.js';
 import { notifyEmployee } from '../services/notification.service.js';
+import { visibleSubjectIds, toIdStr } from '../services/visibility.service.js';
 
 /**
  * Helper to check whether user is authorized to edit a specific task
@@ -34,6 +35,46 @@ export const canUserEditTask = async (task, req) => {
   if (project?.projectManager?.toString() === userEmpId) return true;
 
   return false;
+};
+
+/**
+ * Shared visibility check for single task endpoints (get/update/status/delete/comment)
+ */
+const assertCanViewTask = async (task, req, res) => {
+  if (!task) {
+    res.status(404).json({ success: false, message: 'Resource not found' });
+    return false;
+  }
+
+  const isSuperAdmin = req.userRole === 'super_admin' || req.permissions?.includes('*');
+  if (isSuperAdmin) return true;
+
+  const userEmpId = toIdStr(req.user?.employee);
+  const isAssignee = (task.assignees || []).some((a) => toIdStr(a?._id || a) === userEmpId);
+  const isReporter = toIdStr(task.reporter?._id || task.reporter) === userEmpId;
+
+  let proj = task.project;
+  if (proj && !proj.projectManager && mongoose?.Types?.ObjectId?.isValid?.(proj)) {
+    proj = await Project.findById(proj).select('projectManager members').lean();
+  }
+  const isProjMgr = toIdStr(proj?.projectManager) === userEmpId;
+  const isProjMember = (proj?.members || []).some((m) => toIdStr(m.employee) === userEmpId);
+
+  const scope = await visibleSubjectIds(req, 'tasks');
+  const protectedSet = new Set((scope.protectedIds || []).map(toIdStr));
+  const involvesProtected =
+    protectedSet.has(toIdStr(task.reporter?._id || task.reporter)) ||
+    (task.assignees || []).some((a) => protectedSet.has(toIdStr(a?._id || a)));
+
+  if (involvesProtected && !isAssignee && !isReporter) {
+    res.status(404).json({ success: false, message: 'Resource not found' });
+    return false;
+  }
+  if (req.userRole !== 'hr' && !isAssignee && !isReporter && !isProjMgr && !isProjMember) {
+    res.status(403).json({ success: false, message: 'You do not have access to this task' });
+    return false;
+  }
+  return true;
 };
 
 // Zod schemas
@@ -94,26 +135,43 @@ export const getTasks = async (req, res, next) => {
 
     const query = { isDeleted: false };
 
-    // RBAC: Check visibility
-    const hasFullRead =
-      req.permissions?.includes('*') || req.permissions?.includes('task.read');
+    const isSuperAdmin = req.userRole === 'super_admin' || req.permissions?.includes('*');
+    const isHR = req.userRole === 'hr';
+    const userEmpId = req.user?.employee?._id || req.user?.employee;
 
-    if (!hasFullRead && req.user?.employee) {
-      // Find projects where user is manager or member
-      const userProjects = await Project.find({
-        isDeleted: false,
-        $or: [
-          { projectManager: req.user.employee },
-          { 'members.employee': req.user.employee },
-        ],
-      }).select('_id');
-      const projectIds = userProjects.map((p) => p._id);
+    if (!isSuperAdmin) {
+      const scope = await visibleSubjectIds(req, 'tasks');
+      const protectedIds = scope.protectedIds || [];
 
-      query.$or = [
-        { assignees: req.user.employee },
-        { reporter: req.user.employee },
-        { project: { $in: projectIds } },
-      ];
+      if (isHR) {
+        // HR cannot view tasks assigned to/reported by Super Admin unless HR is directly assigned or reporter
+        if (protectedIds.length > 0) {
+          query.$or = [
+            ...(userEmpId ? [{ assignees: userEmpId }, { reporter: userEmpId }] : []),
+            {
+              $and: [
+                { assignees: { $nin: protectedIds } },
+                { reporter: { $nin: protectedIds } },
+              ],
+            },
+          ];
+        }
+      } else if (userEmpId) {
+        // Find projects where user is manager or member
+        const userProjects = await Project.find({
+          isDeleted: false,
+          $or: [{ projectManager: userEmpId }, { 'members.employee': userEmpId }],
+        }).select('_id');
+        const projectIds = userProjects.map((p) => p._id);
+
+        query.$or = [
+          { assignees: userEmpId },
+          { reporter: userEmpId },
+          { project: { $in: projectIds } },
+        ];
+      } else {
+        query._id = null;
+      }
     }
 
     if (project) query.project = project;
@@ -258,9 +316,7 @@ export const getTaskById = async (req, res, next) => {
       .populate('reporter', 'personal.firstName personal.lastName employment.designation personal.photo personal.officialEmail')
       .lean();
 
-    if (!task) {
-      return sendError(res, 'Task not found', 404);
-    }
+    if (!(await assertCanViewTask(task, req, res))) return;
 
     // Subtasks
     const subtasks = await Task.find({ parentTask: task._id, isDeleted: false })
@@ -378,9 +434,7 @@ export const createTask = async (req, res, next) => {
 export const updateTask = async (req, res, next) => {
   try {
     const task = await Task.findOne({ _id: req.params.id, isDeleted: false });
-    if (!task) {
-      return sendError(res, 'Task not found', 404);
-    }
+    if (!(await assertCanViewTask(task, req, res))) return;
 
     const canEdit = await canUserEditTask(task, req);
     if (!canEdit) {
@@ -461,9 +515,7 @@ export const patchTaskStatus = async (req, res, next) => {
     }
 
     const task = await Task.findOne({ _id: req.params.id, isDeleted: false });
-    if (!task) {
-      return sendError(res, 'Task not found', 404);
-    }
+    if (!(await assertCanViewTask(task, req, res))) return;
 
     const canEdit = await canUserEditTask(task, req);
     if (!canEdit) {
@@ -622,9 +674,7 @@ export const bulkUpdateTasks = async (req, res, next) => {
 export const deleteTask = async (req, res, next) => {
   try {
     const task = await Task.findOne({ _id: req.params.id, isDeleted: false });
-    if (!task) {
-      return sendError(res, 'Task not found', 404);
-    }
+    if (!(await assertCanViewTask(task, req, res))) return;
 
     const canEdit = await canUserEditTask(task, req);
     if (!canEdit) {
@@ -662,9 +712,7 @@ export const addTaskComment = async (req, res, next) => {
     }
 
     const task = await Task.findOne({ _id: req.params.id, isDeleted: false });
-    if (!task) {
-      return sendError(res, 'Task not found', 404);
-    }
+    if (!(await assertCanViewTask(task, req, res))) return;
 
     const canEdit = await canUserEditTask(task, req);
     if (!canEdit) {
@@ -776,9 +824,7 @@ export const uploadTaskAttachment = async (req, res, next) => {
     }
 
     const task = await Task.findOne({ _id: req.params.id, isDeleted: false });
-    if (!task) {
-      return sendError(res, 'Task not found', 404);
-    }
+    if (!(await assertCanViewTask(task, req, res))) return;
 
     const canEdit = await canUserEditTask(task, req);
     if (!canEdit) {

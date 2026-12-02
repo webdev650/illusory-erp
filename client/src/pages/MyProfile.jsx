@@ -19,6 +19,8 @@ import {
   LogOut,
   Trash2,
   Clock,
+  Eye,
+  ShieldCheck,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PageHeader, Button } from '../components/ui';
@@ -35,6 +37,10 @@ export const MyProfile = () => {
   // Sessions state
   const [sessions, setSessions] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
+
+  // Visibility transparency state
+  const [visibilityData, setVisibilityData] = useState(null);
+  const [loadingVisibility, setLoadingVisibility] = useState(false);
 
   // Editable fields for employee self-service
   const [phone, setPhone] = useState('');
@@ -77,9 +83,24 @@ export const MyProfile = () => {
     }
   };
 
+  const fetchVisibility = async () => {
+    try {
+      setLoadingVisibility(true);
+      const res = await api.get('/visibility/me');
+      if (res.success && res.data) {
+        setVisibilityData(res.data);
+      }
+    } catch {
+      // Ignore
+    } finally {
+      setLoadingVisibility(false);
+    }
+  };
+
   useEffect(() => {
     fetchProfile();
     fetchSessions();
+    fetchVisibility();
   }, []);
 
   const handleRevokeSession = async (sessionId) => {
@@ -505,6 +526,73 @@ export const MyProfile = () => {
             })
           )}
         </div>
+      </div>
+
+      {/* Transparency: Who Can See My Data & Sensitive Field Access History */}
+      <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
+        <div className="border-b border-slate-100 dark:border-slate-700 pb-4">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <Eye className="w-4 h-4 text-brand-600" />
+            Who Can See My Data
+          </h3>
+          <p className="text-xs text-slate-500 mt-1">
+            {visibilityData?.noticeText ||
+              'Your attendance, tasks and work activity are visible to your manager, HR and company administrators for work purposes.'}
+          </p>
+        </div>
+
+        {loadingVisibility ? (
+          <div className="py-6 text-center text-xs text-slate-400">Loading transparency details...</div>
+        ) : visibilityData ? (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              {(visibilityData.audiences || []).map((aud, i) => (
+                <div
+                  key={i}
+                  className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-900 dark:text-white">{aud.role}</span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300">
+                      {aud.scope}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">{aud.summary}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="border-t border-slate-100 dark:border-slate-700 pt-4">
+              <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                Who Accessed My Sensitive Info (Aadhaar / PAN / Bank)
+              </h4>
+              <p className="text-[11px] text-slate-400 mb-3">
+                Only explicit sensitive-field reveal events with justification reasons appear here (routine manager work views are excluded).
+              </p>
+              {(visibilityData.sensitiveReveals || []).length === 0 ? (
+                <p className="text-xs text-slate-400 py-2">No sensitive-field reveal events recorded on your profile.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-700 text-xs">
+                  {visibilityData.sensitiveReveals.map((rev) => (
+                    <div key={rev._id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                      <div>
+                        <span className="font-semibold text-slate-800 dark:text-slate-100">{rev.viewerEmail}</span>
+                        <span className="ml-1.5 text-[10px] uppercase font-bold text-brand-600">({rev.viewerRole})</span>
+                        <span className="block text-[11px] text-slate-500">
+                          Field: <strong>{rev.resource}</strong> • Reason: {rev.reason || 'Compliance check'}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] text-slate-400">
+                        {new Date(rev.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        ) : null}
       </div>
     </div>
   );

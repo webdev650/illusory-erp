@@ -11,37 +11,24 @@ import { AttendanceRegularization } from '../models/AttendanceRegularization.js'
 import { LeavePolicyYear } from '../models/LeavePolicyYear.js';
 import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { toISTDateString } from '../services/dayStatus.service.js';
+import { applySubjectFilter } from '../services/visibility.service.js';
 
 /**
- * Helper: Resolve manager employee scope
+ * Helper: Resolve subject visibility scope via central visibility engine
  */
 const resolveEmployeeScope = async (req) => {
   const userRole = req.userRole;
   const permissions = req.permissions || [];
 
-  const isFullAccess =
-    ['super_admin', 'admin', 'hr'].includes(userRole) ||
+  const canAccessReports =
+    ['super_admin', 'admin', 'hr', 'manager', 'project_manager'].includes(userRole) ||
     permissions.includes('*') ||
     permissions.includes('attendance.manage') ||
     permissions.includes('reports.view');
 
-  if (isFullAccess) return {}; // All employees allowed
+  if (!canAccessReports) return null;
 
-  if (userRole === 'manager') {
-    const currentEmp = await Employee.findOne({
-      $or: [{ _id: req.user.employee }, { 'personal.officialEmail': req.user.email }],
-    });
-    if (!currentEmp) return { _id: new mongoose.Types.ObjectId() }; // Empty set
-    return {
-      $or: [
-        { _id: currentEmp._id },
-        { 'employment.reportingManager': currentEmp._id },
-      ],
-    };
-  }
-
-  // Regular employees blocked from executive reports
-  return null;
+  return await applySubjectFilter({}, '_id', req, 'reports');
 };
 
 /**

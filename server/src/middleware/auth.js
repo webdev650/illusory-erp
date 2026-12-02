@@ -1,5 +1,7 @@
+import mongoose from 'mongoose';
 import { verifyToken } from '../utils/jwt.js';
 import { User } from '../models/User.js';
+import { ViewAsSession } from '../models/ViewAsSession.js';
 import { sendError } from '../utils/apiResponse.js';
 
 export const requireAuth = async (req, res, next) => {
@@ -24,7 +26,10 @@ export const requireAuth = async (req, res, next) => {
 
     const user = await User.findById(decoded.id)
       .populate('role')
-      .populate('employee', 'personal.firstName personal.lastName employeeId employment.designation employment.department employment.attendanceTracked');
+      .populate(
+        'employee',
+        'personal.firstName personal.lastName employeeId employment.designation employment.department employment.attendanceTracked employment.remoteWorkAllowed isProtected'
+      );
 
     if (!user) {
       return sendError(res, 'User no longer exists.', 401, 'USER_NOT_FOUND');
@@ -66,14 +71,74 @@ export const requireAuth = async (req, res, next) => {
       }
     }
 
-    // Attach to request
+    // Attach real authenticated user
     req.user = user;
+    req.realUser = user;
     req.userRole = user.role?.key || 'employee';
+    req.realUserRole = req.userRole;
     req.permissions = user.role?.permissions || [];
     req.sessionId = decoded.sessionId || null;
+    req.isViewAs = false;
+
+    // Super Admin "View as <user>" read-only impersonation check
+    const viewAsHeader = req.headers['x-view-as-session'];
+    if (viewAsHeader && req.realUserRole === 'super_admin' && mongoose.Types.ObjectId.isValid(viewAsHeader)) {
+      const vaSession = await ViewAsSession.findOne({
+        _id: viewAsHeader,
+        adminUser: user._id,
+        isActive: true,
+        expiresAt: { $gt: new Date() },
+      });
+
+      if (vaSession) {
+        const requestPath = req.originalUrl.split('?')[0];
+        const isStopOrLogout =
+          requestPath.endsWith('/admin/view-as/stop') ||
+          requestPath.endsWith('/auth/logout') ||
+          requestPath.endsWith('/auth/logout-all');
+
+        // Enforce strict READ-ONLY mode on server during View-As
+        if (req.method !== 'GET' && !isStopOrLogout) {
+          return sendError(
+            res,
+            'Viewing as user is strictly read-only. Actions that modify data are disabled.',
+            403,
+            'VIEW_AS_READ_ONLY'
+          );
+        }
+
+        const targetUser = await User.findById(vaSession.targetUser)
+          .populate('role')
+          .populate(
+            'employee',
+            'personal.firstName personal.lastName employeeId employment.designation employment.department employment.attendanceTracked employment.remoteWorkAllowed isProtected'
+          );
+
+        if (targetUser && !isStopOrLogout) {
+          req.isViewAs = true;
+          req.viewAsSessionId = vaSession._id;
+          req.user = targetUser;
+          req.userRole = targetUser.role?.key || 'employee';
+          req.permissions = targetUser.role?.permissions || [];
+        } else if (isStopOrLogout) {
+          req.isViewAs = true;
+          req.viewAsSessionId = vaSession._id;
+        }
+      }
+    }
 
     next();
   } catch (error) {
     next(error);
   }
+};
+
+/**
+ * Ensures the actual underlying session belongs to a Super Admin
+ */
+export const requireRealSuperAdmin = (req, res, next) => {
+  if ((req.realUserRole || req.userRole) !== 'super_admin') {
+    return sendError(res, 'Access denied. Restricted to Super Admin.', 403, 'FORBIDDEN');
+  }
+  next();
 };

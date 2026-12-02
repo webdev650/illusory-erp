@@ -1,12 +1,15 @@
 import { Employee } from '../models/Employee.js';
 import { Department } from '../models/Department.js';
 import { sendSuccess } from '../utils/apiResponse.js';
+import { applySubjectFilter, enforceMinGroupSize } from '../services/visibility.service.js';
 
 export const getDashboardSummary = async (req, res, next) => {
   try {
     const startOfMonth = new Date();
     startOfMonth.setDate(1);
     startOfMonth.setHours(0, 0, 0, 0);
+
+    const visibleEmpFilter = await applySubjectFilter({ isDeleted: false }, '_id', req, 'dashboards');
 
     const [
       totalEmployees,
@@ -15,21 +18,21 @@ export const getDashboardSummary = async (req, res, next) => {
       probationEmployees,
       newJoinersThisMonth,
       totalDepartments,
-      departmentStats,
-      statusStats,
+      rawDepartmentStats,
+      rawStatusStats,
       recentJoiners,
     ] = await Promise.all([
-      Employee.countDocuments({ isDeleted: false }),
-      Employee.countDocuments({ status: 'active', isDeleted: false }),
-      Employee.countDocuments({ status: 'notice', isDeleted: false }),
-      Employee.countDocuments({ status: 'probation', isDeleted: false }),
+      Employee.countDocuments({ ...visibleEmpFilter }),
+      Employee.countDocuments({ ...visibleEmpFilter, status: 'active' }),
+      Employee.countDocuments({ ...visibleEmpFilter, status: 'notice' }),
+      Employee.countDocuments({ ...visibleEmpFilter, status: 'probation' }),
       Employee.countDocuments({
+        ...visibleEmpFilter,
         'employment.dateOfJoining': { $gte: startOfMonth },
-        isDeleted: false,
       }),
       Department.countDocuments({ isDeleted: false }),
       Employee.aggregate([
-        { $match: { isDeleted: false } },
+        { $match: visibleEmpFilter },
         {
           $group: {
             _id: '$employment.department',
@@ -56,7 +59,7 @@ export const getDashboardSummary = async (req, res, next) => {
         { $sort: { count: -1 } },
       ]),
       Employee.aggregate([
-        { $match: { isDeleted: false } },
+        { $match: visibleEmpFilter },
         {
           $group: {
             _id: '$status',
@@ -64,12 +67,18 @@ export const getDashboardSummary = async (req, res, next) => {
           },
         },
       ]),
-      Employee.find({ isDeleted: false })
+      Employee.find(visibleEmpFilter)
         .populate('employment.department', 'name code')
         .sort({ 'employment.dateOfJoining': -1 })
         .limit(5)
         .select('personal.firstName personal.lastName personal.photo employment.designation employment.department employment.dateOfJoining employeeId status'),
     ]);
+
+    const departmentStats = await enforceMinGroupSize(rawDepartmentStats, 'count');
+    const statusStats = await enforceMinGroupSize(
+      rawStatusStats.map((s) => ({ status: s._id, count: s.count })),
+      'count'
+    );
 
     return sendSuccess(res, {
       metrics: {
@@ -81,7 +90,7 @@ export const getDashboardSummary = async (req, res, next) => {
         totalDepartments,
       },
       departmentDistribution: departmentStats,
-      statusDistribution: statusStats.map((s) => ({ status: s._id, count: s.count })),
+      statusDistribution: statusStats,
       recentJoiners,
     });
   } catch (error) {

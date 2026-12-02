@@ -266,6 +266,51 @@ export const Configurations = () => {
     }
   };
 
+  // Visibility & Access Logs State
+  const [visSettings, setVisSettings] = useState(null);
+  const [visSaving, setVisSaving] = useState(false);
+  const [accessLogs, setAccessLogs] = useState([]);
+  const [accessSearch, setAccessSearch] = useState('');
+  const [accessLoading, setAccessLoading] = useState(false);
+
+  const loadVisibilitySettings = async () => {
+    try {
+      const res = await api.get('/visibility/settings');
+      if (res.success && res.data) setVisSettings(res.data);
+    } catch (err) {
+      console.warn('Failed to load visibility settings', err);
+    }
+  };
+
+  const handleSaveVisibilitySettings = async () => {
+    if (!visSettings) return;
+    setVisSaving(true);
+    try {
+      const res = await api.put('/visibility/settings', visSettings);
+      if (res.success) {
+        setVisSettings(res.data);
+        setMsg('Visibility and privacy settings saved');
+        setTimeout(() => setMsg(null), 3500);
+      }
+    } catch (err) {
+      alert(err.message || 'Failed to update visibility settings');
+    } finally {
+      setVisSaving(false);
+    }
+  };
+
+  const loadAccessLogs = async (searchQuery = accessSearch) => {
+    try {
+      setAccessLoading(true);
+      const res = await api.get(`/admin/access-logs?search=${encodeURIComponent(searchQuery || '')}`);
+      if (res.success && res.data?.logs) setAccessLogs(res.data.logs);
+    } catch (err) {
+      console.warn('Failed to load access logs', err);
+    } finally {
+      setAccessLoading(false);
+    }
+  };
+
   const loadData = async () => {
     try {
       setLoading(true);
@@ -591,6 +636,40 @@ export const Configurations = () => {
           <Sparkles className="w-4 h-4" />
           <span>Banner Greetings</span>
         </button>
+
+        {myRole === 'super_admin' && (
+          <>
+            <button
+              onClick={() => {
+                setActiveTab('visibility');
+                loadVisibilitySettings();
+              }}
+              className={`pb-3 flex items-center gap-2 border-b-2 transition-all shrink-0 ${
+                activeTab === 'visibility'
+                  ? 'border-brand-600 text-brand-600 dark:text-brand-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-700'
+              }`}
+            >
+              <Eye className="w-4 h-4" />
+              <span>Visibility & Privacy</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab('access-logs');
+                loadAccessLogs('');
+              }}
+              className={`pb-3 flex items-center gap-2 border-b-2 transition-all shrink-0 ${
+                activeTab === 'access-logs'
+                  ? 'border-brand-600 text-brand-600 dark:text-brand-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-700'
+              }`}
+            >
+              <Shield className="w-4 h-4" />
+              <span>Access Logs</span>
+            </button>
+          </>
+        )}
       </div>
 
       {/* Tab 1: Users Management */}
@@ -1853,6 +1932,189 @@ export const Configurations = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 9: Visibility & Privacy Rules (Super Admin Only) */}
+      {activeTab === 'visibility' && myRole === 'super_admin' && (
+        <div className="space-y-6">
+          <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+              Employee monitoring and data access must follow company policy and applicable privacy law; confirm with a legal professional.
+            </p>
+          </div>
+
+          {visSettings && (
+            <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 border border-slate-200 dark:border-slate-700 space-y-6 text-xs">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Central Visibility Policy Settings
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Controls reporting-line depth, public directory fields, and aggregate group thresholds.
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  onClick={handleSaveVisibilitySettings}
+                  disabled={visSaving}
+                  className="flex items-center gap-1.5 text-xs"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{visSaving ? 'Saving...' : 'Save Settings'}</span>
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label className="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(visSettings.managerSeesIndirect)}
+                    onChange={(e) => setVisSettings({ ...visSettings, managerSeesIndirect: e.target.checked })}
+                    className="mt-0.5 rounded text-brand-600"
+                  />
+                  <div>
+                    <p className="font-bold text-slate-800 dark:text-white">Managers See Indirect Reports</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      When ON, managers see both direct reports and nested skip-level reports below them.
+                    </p>
+                  </div>
+                </label>
+
+                <label className="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(visSettings.showAvailabilityStatus)}
+                    onChange={(e) => setVisSettings({ ...visSettings, showAvailabilityStatus: e.target.checked })}
+                    className="mt-0.5 rounded text-brand-600"
+                  />
+                  <div>
+                    <p className="font-bold text-slate-800 dark:text-white">Show Availability Status on Public Card</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Displays coarse availability (Available, On Leave, Remote, Out of Office) without reasons.
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+              <div>
+                <h4 className="font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider mb-3">
+                  Public Card Fields Visible to Employees
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    ['name', 'Name'],
+                    ['photo', 'Photo'],
+                    ['designation', 'Designation'],
+                    ['department', 'Department'],
+                    ['officialEmail', 'Work Email'],
+                    ['phone', 'Work Phone'],
+                    ['reportingManager', 'Reporting Manager'],
+                    ['availabilityStatus', 'Availability Badge'],
+                  ].map(([k, label]) => (
+                    <label
+                      key={k}
+                      className="flex items-center gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={visSettings.publicCardFields?.[k] !== false}
+                        onChange={(e) =>
+                          setVisSettings({
+                            ...visSettings,
+                            publicCardFields: {
+                              ...(visSettings.publicCardFields || {}),
+                              [k]: e.target.checked,
+                            },
+                          })
+                        }
+                        className="rounded text-brand-600"
+                      />
+                      <span className="font-medium text-slate-700 dark:text-slate-200">{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 10: Searchable Access Logs (Super Admin Only) */}
+      {activeTab === 'access-logs' && myRole === 'super_admin' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Super Admin Access & Reveal Logs
+              </h3>
+              <p className="text-xs text-slate-500">
+                Records View-As sessions, profile/live-activity views, and sensitive-field reveals.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={accessSearch}
+                onChange={(e) => setAccessSearch(e.target.value)}
+                placeholder="Search viewer, subject, resource, reason..."
+                className="px-3 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              />
+              <Button variant="outline" size="sm" onClick={() => loadAccessLogs(accessSearch)}>
+                Search
+              </Button>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 text-slate-400 uppercase font-bold text-[10px]">
+                  <th className="py-3 px-4">Viewer</th>
+                  <th className="py-3 px-4">Subject</th>
+                  <th className="py-3 px-4">Resource / Action</th>
+                  <th className="py-3 px-4">Reason</th>
+                  <th className="py-3 px-4">IP</th>
+                  <th className="py-3 px-4 text-right">Time (IST)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                {accessLoading ? (
+                  <tr>
+                    <td colSpan="6" className="py-8 text-center text-slate-400">Loading access logs...</td>
+                  </tr>
+                ) : accessLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" className="py-8 text-center text-slate-400">No access logs found.</td>
+                  </tr>
+                ) : (
+                  accessLogs.map((l) => (
+                    <tr key={l._id}>
+                      <td className="py-3 px-4 font-semibold">{l.viewerEmail || l.viewer?.email || 'Admin'}</td>
+                      <td className="py-3 px-4">
+                        {l.subject
+                          ? `${l.subject.personal?.firstName || ''} ${l.subject.personal?.lastName || ''} (${l.subject.employeeId || ''})`
+                          : l.subjectEmail || 'Board'}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="font-mono text-[11px]">{l.resource}</span>
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-[10px] uppercase">
+                          {l.action}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-slate-500">{l.reason || '—'}</td>
+                      <td className="py-3 px-4 font-mono text-[11px] text-slate-400">{l.ip || '—'}</td>
+                      <td className="py-3 px-4 text-right font-mono text-[11px]">
+                        {new Date(l.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

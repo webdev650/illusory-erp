@@ -67,3 +67,11 @@
 .dark ::-webkit-scrollbar-thumb:hover {
   background: #475569;
 }
+
+/* Read-only visual & interaction guard while Super Admin View-As is active */
+.view-as-readonly-scope form button[type="submit"],
+.view-as-readonly-scope [data-write-action="true"] {
+  opacity: 0.45;
+  pointer-events: none;
+  cursor: not-allowed;
+}

@@ -20,6 +20,12 @@ import {
 import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { logAudit } from '../middleware/audit.js';
 import { exportToExcel, exportToCsv } from '../services/export.service.js';
+import {
+  canView,
+  applySubjectFilter,
+  sendVisibilityDenied,
+  projectRecord,
+} from '../services/visibility.service.js';
 
 /**
  * GET /api/v1/attendance/calendar
@@ -45,21 +51,17 @@ export const getAttendanceCalendar = async (req, res, next) => {
       return sendError(res, 'No employee record found or specified', 400);
     }
 
-    // RBAC check: non-HR / non-Admin can only view self or their reporting team
-    const isHRAdmin = req.userRole === 'super_admin' || req.userRole === 'hr';
-    if (!isHRAdmin && String(targetEmployeeId) !== String(req.user.employee?._id || req.user.employee)) {
-      // Check if target reports to this user
-      const targetEmp = await Employee.findById(targetEmployeeId);
-      const myEmpId = String(req.user.employee?._id || req.user.employee);
-      if (String(targetEmp?.employment?.reportingManager) !== myEmpId) {
-        return sendError(res, 'Access denied. You can only view your own or team member attendance.', 403);
-      }
+    // Central visibility check (404 for hidden Super Admin / protected subjects, 403 elsewhere)
+    const visCheck = await canView(req, targetEmployeeId, 'attendance');
+    if (!visCheck.allowed) {
+      return sendVisibilityDenied(res, visCheck);
     }
 
     const data = await getEmployeeMonthDayStatuses(targetEmployeeId, currentYear, currentMonth);
 
-    // Get employee profile
-    const employee = await Employee.findById(targetEmployeeId, 'employeeId personal employment status');
+    // Get employee profile projected cleanly
+    const rawEmp = await Employee.findById(targetEmployeeId, 'employeeId personal employment status isProtected');
+    const employee = await projectRecord(req, targetEmployeeId, 'profile', rawEmp);
 
     return sendSuccess(res, {
       employee,
@@ -83,6 +85,11 @@ export const getDayDetails = async (req, res, next) => {
       return sendError(res, 'Employee ID is required', 400);
     }
 
+    const visCheck = await canView(req, employeeId, 'attendance');
+    if (!visCheck.allowed) {
+      return sendVisibilityDenied(res, visCheck);
+    }
+
     const dayStatus = await calculateDayStatus(employeeId, dateStr);
     return sendSuccess(res, dayStatus, 'Day status retrieved');
   } catch (error) {
@@ -103,9 +110,9 @@ export const getManageLogs = async (req, res, next) => {
 
     let employeeId = req.query.employeeId;
     if (!employeeId) {
-      // Default to first active employee if HR/Admin, or self
       if (req.userRole === 'super_admin' || req.userRole === 'hr') {
-        const first = await Employee.findOne({ isDeleted: false }).sort({ employeeId: 1 });
+        const empFilter = await applySubjectFilter({ isDeleted: false }, '_id', req, 'attendance');
+        const first = await Employee.findOne(empFilter).sort({ employeeId: 1 });
         employeeId = first?._id;
       } else {
         employeeId = req.user.employee?._id || req.user.employee;
@@ -116,7 +123,13 @@ export const getManageLogs = async (req, res, next) => {
       return sendError(res, 'Employee ID is required', 400);
     }
 
-    const employee = await Employee.findById(employeeId, 'employeeId personal employment status');
+    const visCheck = await canView(req, employeeId, 'attendance');
+    if (!visCheck.allowed) {
+      return sendVisibilityDenied(res, visCheck);
+    }
+
+    const rawEmp = await Employee.findById(employeeId, 'employeeId personal employment status isProtected');
+    const employee = await projectRecord(req, employeeId, 'profile', rawEmp);
     const data = await getEmployeeMonthDayStatuses(employeeId, year, month);
 
     return sendSuccess(res, {
@@ -440,6 +453,11 @@ export const exportAttendance = async (req, res, next) => {
     const { employeeId, year, month, format = 'xlsx' } = req.query;
     if (!employeeId) {
       return sendError(res, 'Employee ID is required for export', 400);
+    }
+
+    const visCheck = await canView(req, employeeId, 'exports');
+    if (!visCheck.allowed) {
+      return sendVisibilityDenied(res, visCheck);
     }
 
     const emp = await Employee.findById(employeeId);

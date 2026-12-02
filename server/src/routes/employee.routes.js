@@ -19,8 +19,9 @@ import {
   revealSensitiveField,
   submitProfileChangeRequest,
 } from '../controllers/employee.controller.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireRealSuperAdmin } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/rbac.js';
+import { setEmployeeProtection } from '../controllers/visibility.controller.js';
 import { upload } from '../middleware/upload.js';
 import employeeImportRoutes from './employeeImport.routes.js';
 
@@ -42,9 +43,10 @@ router.get('/data-quality', requirePermission('employee.read'), getDataQualityAu
 router.post('/bulk-action', requirePermission('employee.update'), bulkEmployeeAction);
 router.post('/me/profile-change', submitProfileChangeRequest);
 
-router.get('/', requirePermission('employee.read'), listEmployees);
+router.get('/', listEmployees);
 router.post('/', requirePermission('employee.create'), createEmployee);
 router.get('/:id', getEmployeeById);
+router.patch('/:id/protection', requireRealSuperAdmin, setEmployeeProtection);
 router.put('/:id', requirePermission('employee.update'), updateEmployee);
 router.delete('/:id', requirePermission('employee.delete'), deleteEmployee);
 router.patch('/:id/status', requirePermission('employee.update'), updateEmployeeStatus);

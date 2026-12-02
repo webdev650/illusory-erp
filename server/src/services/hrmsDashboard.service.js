@@ -4,6 +4,7 @@ import { Attendance } from '../models/Attendance.js';
 import { LeaveRequest } from '../models/LeaveRequest.js';
 import { Warning } from '../models/Warning.js';
 import { MoodCheckin } from '../models/MoodCheckin.js';
+import { enforceMinGroupSize } from './visibility.service.js';
 
 // Helper to convert date to IST string YYYY-MM-DD
 const toISTDateString = (date) => {
@@ -16,7 +17,7 @@ const toISTDateString = (date) => {
 // Base filter builder for Employee queries
 const buildEmployeeFilter = ({ teamEmployeeIds, department, employeeType }) => {
   const filter = { isDeleted: false };
-  if (teamEmployeeIds && teamEmployeeIds.length > 0) {
+  if (Array.isArray(teamEmployeeIds)) {
     filter._id = { $in: teamEmployeeIds.map((id) => new mongoose.Types.ObjectId(id)) };
   }
   if (department) {
@@ -295,7 +296,10 @@ export const getEmployeeDistribution = async ({
     row.total = (row.total || 0) + 1;
   }
 
-  const data = Array.from(groupMap.values()).sort((a, b) => b.total - a.total);
+  const data = await enforceMinGroupSize(
+    Array.from(groupMap.values()).sort((a, b) => b.total - a.total),
+    'total'
+  );
   const categories = Array.from(allCrossCategories);
 
   return { data, categories, groupBy, crossBy };
@@ -598,7 +602,7 @@ export const getNoLeaveEmployees = async ({ teamEmployeeIds, month, year, depart
  */
 export const getMoodSummary = async ({ teamEmployeeIds, from, to, isHRAdmin }) => {
   const query = {};
-  if (teamEmployeeIds && teamEmployeeIds.length > 0) {
+  if (Array.isArray(teamEmployeeIds)) {
     query.employee = { $in: teamEmployeeIds };
   }
   if (from || to) {

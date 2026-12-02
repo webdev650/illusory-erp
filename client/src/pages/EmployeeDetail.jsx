@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState, useCallback } from 'react';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -21,16 +21,26 @@ import {
   Box,
   RotateCcw,
   Key,
+  Activity,
+  Eye,
+  Coffee,
+  Timer,
 } from 'lucide-react';
 
 export const EmployeeDetail = () => {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { hasPermission, role } = useAuth();
+  const { hasPermission, role, isViewAs, startViewAs } = useAuth();
 
   const [employee, setEmployee] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'overview');
+  const [liveActivity, setLiveActivity] = useState(null);
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [activityFrom, setActivityFrom] = useState(() => new Date().toISOString().split('T')[0]);
+  const [activityTo, setActivityTo] = useState(() => new Date().toISOString().split('T')[0]);
+  const [togglingProtection, setTogglingProtection] = useState(false);
   const [clearanceData, setClearanceData] = useState(null);
   const [loadingClearance, setLoadingClearance] = useState(false);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
@@ -46,6 +56,64 @@ export const EmployeeDetail = () => {
   const [allEmployees, setAllEmployees] = useState([]);
   const [selectedManagerId, setSelectedManagerId] = useState('');
   const [savingManager, setSavingManager] = useState(false);
+
+  const fetchLiveActivity = useCallback(async () => {
+    if (role !== 'super_admin' || isViewAs) return;
+    try {
+      setLiveLoading(true);
+      const res = await api.get(`/admin/employees/${id}/activity?from=${activityFrom}&to=${activityTo}`);
+      if (res.success && res.data) {
+        setLiveActivity(res.data);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch employee live activity', err);
+    } finally {
+      setLiveLoading(false);
+    }
+  }, [id, role, isViewAs, activityFrom, activityTo]);
+
+  useEffect(() => {
+    if (activeTab === 'live-activity' && role === 'super_admin' && !isViewAs) {
+      fetchLiveActivity();
+    }
+  }, [activeTab, role, isViewAs, fetchLiveActivity]);
+
+  const handleToggleProtection = async () => {
+    if (!employee) return;
+    try {
+      setTogglingProtection(true);
+      const res = await api.patch(`/employees/${id}/protection`, {
+        isProtected: !employee.isProtected,
+      });
+      if (res.success) {
+        setEmployee((prev) => ({ ...prev, isProtected: res.data.isProtected }));
+        setMsg(`Protection ${res.data.isProtected ? 'enabled' : 'disabled'} for this employee`);
+        setTimeout(() => setMsg(null), 3000);
+      }
+    } catch (err) {
+      alert(err.message || 'Failed to update protection setting');
+    } finally {
+      setTogglingProtection(false);
+    }
+  };
+
+  const handleStartViewAsFromDetail = async () => {
+    try {
+      let reason = '';
+      if (liveActivity?.employee?.roleKey === 'super_admin') {
+        reason = window.prompt('Reason required to view as another Super Admin:');
+        if (!reason || reason.trim().length < 3) return;
+      }
+      await startViewAs({
+        targetUserId: liveActivity?.employee?.userId || null,
+        targetEmployeeId: id,
+        reason,
+      });
+      navigate('/');
+    } catch (err) {
+      alert(err.message || 'Could not start View-As session');
+    }
+  };
 
   const openManagerModal = async () => {
     try {
@@ -334,10 +402,11 @@ export const EmployeeDetail = () => {
         </div>
       </div>
 
-      {/* Tabs navigation: 13 Comprehensive Master Tabs */}
+      {/* Tabs navigation: Master Tabs (+ Live Activity for Super Admin) */}
       <div className="flex border-b border-slate-200 dark:border-slate-700 space-x-6 text-xs font-semibold overflow-x-auto">
         {[
           'overview',
+          ...(role === 'super_admin' && !isViewAs ? ['live-activity'] : []),
           'personal',
           'employment',
           'history',
@@ -360,10 +429,190 @@ export const EmployeeDetail = () => {
                 : 'border-transparent text-slate-400 hover:text-slate-700'
             }`}
           >
-            {tab}
+            {tab.replace('-', ' ')}
           </button>
         ))}
       </div>
+
+      {/* Super Admin Live Activity Tab */}
+      {activeTab === 'live-activity' && role === 'super_admin' && !isViewAs && (
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-700 pb-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-brand-600" />
+                  <span>Live Work Activity & Attendance</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Super Admin read-only telemetry view. Access is recorded in AccessLog.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleProtection}
+                  disabled={togglingProtection}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 cursor-pointer ${
+                    employee.isProtected
+                      ? 'bg-brand-50 border-brand-200 text-brand-700 dark:bg-brand-950/40 dark:border-brand-800 dark:text-brand-300'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>{employee.isProtected ? 'Protected Subject: ON' : 'Protected Subject: OFF'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleStartViewAsFromDetail}
+                  className="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>View as {p.firstName}</span>
+                </button>
+              </div>
+            </div>
+
+            {liveLoading ? (
+              <div className="py-10 text-center text-xs text-slate-400">Loading live activity...</div>
+            ) : liveActivity ? (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700">
+                    <span className="text-[10px] font-bold uppercase text-slate-400">Status</span>
+                    <p className="font-bold text-slate-900 dark:text-white mt-1">{liveActivity.today?.status}</p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700">
+                    <span className="text-[10px] font-bold uppercase text-slate-400">Clock In / Out</span>
+                    <p className="font-mono font-bold text-slate-900 dark:text-white mt-1">
+                      {liveActivity.today?.clockIn
+                        ? new Date(liveActivity.today.clockIn).toLocaleTimeString('en-IN', {
+                            timeZone: 'Asia/Kolkata',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : '—'}{' '}
+                      /{' '}
+                      {liveActivity.today?.clockOut
+                        ? new Date(liveActivity.today.clockOut).toLocaleTimeString('en-IN', {
+                            timeZone: 'Asia/Kolkata',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : 'Active'}
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700">
+                    <span className="text-[10px] font-bold uppercase text-slate-400">Breaks & Late</span>
+                    <p className="font-bold text-slate-900 dark:text-white mt-1">
+                      {liveActivity.today?.breaks?.length || 0} break(s)
+                      {liveActivity.today?.lateMinutes > 0 && (
+                        <span className="ml-1.5 text-rose-500">
+                          • Late {liveActivity.today.lateMinutes}m ({liveActivity.today.lateReason || 'Reason recorded'})
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700">
+                    <span className="text-[10px] font-bold uppercase text-slate-400">Tracker Today</span>
+                    <p className="font-bold text-slate-900 dark:text-white mt-1">
+                      {liveActivity.today?.todayLoggedMinutes || 0}m logged
+                      {liveActivity.today?.runningTimer && (
+                        <span className="block text-[10px] text-emerald-600 font-semibold mt-0.5">
+                          Running: {liveActivity.today.runningTimer.task?.title || 'Active timer'}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Breaks + Tasks + Projects */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700 space-y-2">
+                    <h4 className="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                      <Coffee className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Today&apos;s Breaks & Punches</span>
+                    </h4>
+                    {(liveActivity.today?.punches || []).length === 0 ? (
+                      <p className="text-slate-400">No punches today.</p>
+                    ) : (
+                      liveActivity.today.punches.map((pt, i) => (
+                        <div key={i} className="flex justify-between py-1 border-b border-slate-200/50 dark:border-slate-800 last:border-0">
+                          <span className="uppercase font-semibold">{pt.type}</span>
+                          <span className="font-mono">
+                            {new Date(pt.time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700 space-y-2">
+                    <h4 className="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                      <Timer className="w-3.5 h-3.5 text-brand-500" />
+                      <span>Active Tasks ({liveActivity.tasksInProgress?.length || 0}) & Projects ({liveActivity.projects?.length || 0})</span>
+                    </h4>
+                    {(liveActivity.tasksInProgress || []).slice(0, 5).map((t) => (
+                      <div key={t._id} className="flex justify-between py-1 border-b border-slate-200/50 dark:border-slate-800 last:border-0">
+                        <span className="truncate max-w-[210px] font-medium">{t.title}</span>
+                        <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">{t.status}</span>
+                      </div>
+                    ))}
+                    {(liveActivity.projects || []).length > 0 && (
+                      <div className="pt-2 flex flex-wrap gap-1.5">
+                        {liveActivity.projects.map((pr) => (
+                          <span key={pr._id} className="px-2 py-0.5 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 text-[10px] font-semibold">
+                            {pr.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Date range history filter */}
+                <div className="border-t border-slate-100 dark:border-slate-700 pt-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold text-slate-700 dark:text-slate-200">History by Date Range</h4>
+                    <div className="flex items-center gap-2 text-xs">
+                      <input
+                        type="date"
+                        value={activityFrom}
+                        onChange={(e) => setActivityFrom(e.target.value)}
+                        className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                      />
+                      <span>to</span>
+                      <input
+                        type="date"
+                        value={activityTo}
+                        onChange={(e) => setActivityTo(e.target.value)}
+                        className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                      />
+                    </div>
+                  </div>
+                  <div className="max-h-56 overflow-y-auto text-xs divide-y divide-slate-100 dark:divide-slate-700">
+                    {(liveActivity.history?.punches || []).length === 0 ? (
+                      <p className="text-slate-400 py-3">No punches logged in selected date range.</p>
+                    ) : (
+                      liveActivity.history.punches.map((h) => (
+                        <div key={h._id} className="py-2 flex justify-between">
+                          <span>
+                            <strong>{h.date}</strong> • <span className="uppercase">{h.type}</span>{' '}
+                            {h.lateReasonLabel && <span className="text-amber-600">({h.lateReasonLabel})</span>}
+                          </span>
+                          <span className="font-mono text-slate-500">
+                            {new Date(h.time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      )}
 
       {/* Tab 1: Overview */}
       {activeTab === 'overview' && (

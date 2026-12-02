@@ -7,7 +7,13 @@ import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { normalizeToKolkataMidnight, isPunchLate } from '../utils/dateUtils.js';
 import { createApprovalRequest } from '../services/approval.service.js';
 import { logAudit } from '../middleware/audit.js';
-import { getCompanyPolicy, toISTDateString, calculateDayStatus } from '../services/dayStatus.service.js';
+import {
+  canView,
+  applySubjectFilter,
+  visibleSubjectIds,
+  sendVisibilityDenied,
+  toIdStr,
+} from '../services/visibility.service.js';
 
 export const formatWorkingHours = (minutes) => {
   if (!minutes || minutes <= 0) return '00 hr 00 min';
@@ -376,23 +382,23 @@ export const getMyMonthlyAttendance = async (req, res, next) => {
   }
 };
 
-// GET /api/v1/hr/attendance/team (Manager direct reports view)
+// GET /api/v1/hr/attendance/team (Manager reporting line view)
 export const getTeamAttendance = async (req, res, next) => {
   try {
-    const managerId = req.user.employee?._id;
-    if (!managerId) return sendSuccess(res, []);
+    const scope = await visibleSubjectIds(req, 'attendance');
+    const empFilter = await applySubjectFilter({ isDeleted: false }, '_id', req, 'attendance');
 
-    const directReports = await Employee.find({
-      'employment.reportingManager': managerId,
-      isDeleted: false,
-    }).select('_id personal.firstName personal.lastName employeeId employment.designation');
+    const directReports = await Employee.find(empFilter)
+      .select('_id personal.firstName personal.lastName employeeId employment.designation');
 
-    const reportIds = directReports.map((e) => e._id);
-    const today = normalizeToKolkataMidnight(new Date());
+    const reportIds = directReports
+      .filter((e) => toIdStr(e._id) !== toIdStr(req.user?.employee))
+      .map((e) => e._id);
+    const { dateKeyUTC } = getAttendanceDayKey(new Date());
 
     const attendanceRecords = await Attendance.find({
       employee: { $in: reportIds },
-      date: today,
+      date: dateKeyUTC,
     }).populate('employee', 'personal.firstName personal.lastName employeeId employment.designation');
 
     return sendSuccess(res, { directReports, attendanceRecords });
@@ -408,25 +414,37 @@ export const getAllAttendance = async (req, res, next) => {
 
     const query = {};
 
+    if (employeeId) {
+      const check = await canView(req, employeeId, 'attendance');
+      if (!check.allowed) {
+        return sendVisibilityDenied(res, check);
+      }
+    }
+
     if (startDate && endDate) {
       query.date = {
         $gte: new Date(startDate),
         $lte: new Date(endDate),
       };
     } else {
-      const today = normalizeToKolkataMidnight(new Date());
-      query.date = today;
+      const { dateKeyUTC } = getAttendanceDayKey(new Date());
+      query.date = dateKeyUTC;
     }
 
     if (status) query.status = status;
     if (employeeId) query.employee = employeeId;
 
     if (department) {
-      const deptEmployees = await Employee.find({
-        'employment.department': department,
-        isDeleted: false,
-      }).select('_id');
+      const deptFilter = await applySubjectFilter(
+        { 'employment.department': department, isDeleted: false },
+        '_id',
+        req,
+        'attendance'
+      );
+      const deptEmployees = await Employee.find(deptFilter).select('_id');
       query.employee = { $in: deptEmployees.map((e) => e._id) };
+    } else if (!employeeId) {
+      await applySubjectFilter(query, 'employee', req, 'attendance');
     }
 
     // CSV Export option

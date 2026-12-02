@@ -13,6 +13,7 @@ import { ApprovalRequest } from '../models/ApprovalRequest.js';
 import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { logAudit } from '../middleware/audit.js';
 import * as perfService from '../services/performance.service.js';
+import { applySubjectFilter } from '../services/visibility.service.js';
 
 /**
  * 1. GET /api/v1/performance/summary
@@ -33,7 +34,8 @@ export const getPerformanceSummary = async (req, res, next) => {
 
     let reviewStats = { total: 0, selfDone: 0, managerDone: 0, calibrated: 0, published: 0 };
     if (activeCycle) {
-      const allReviews = await PerformanceReview.find({ cycle: activeCycle._id });
+      const reviewQuery = await applySubjectFilter({ cycle: activeCycle._id }, 'employee', req, 'performance');
+      const allReviews = await PerformanceReview.find(reviewQuery);
       reviewStats.total = allReviews.length;
       reviewStats.selfDone = allReviews.filter((r) => r.selfReview?.submittedAt).length;
       reviewStats.managerDone = allReviews.filter((r) => r.managerReview?.submittedAt).length;
@@ -44,7 +46,13 @@ export const getPerformanceSummary = async (req, res, next) => {
     // Privacy-protected department distribution (shown only to HR/Admin, minGroupSize >= 3)
     let departmentAverages = [];
     if (['super_admin', 'admin', 'hr'].includes(userRole) && activeCycle) {
-      const reviews = await PerformanceReview.find({ cycle: activeCycle._id, 'managerReview.finalOverallRating': { $gt: 0 } })
+      const revQuery = await applySubjectFilter(
+        { cycle: activeCycle._id, 'managerReview.finalOverallRating': { $gt: 0 } },
+        'employee',
+        req,
+        'performance'
+      );
+      const reviews = await PerformanceReview.find(revQuery)
         .populate({ path: 'employee', populate: { path: 'employment.department' } });
 
       const deptMap = {};
@@ -221,7 +229,9 @@ export const listGoals = async (req, res, next) => {
     if (userRole === 'employee') {
       query.$or = [{ employee: employeeId }, { visibility: 'company' }];
     } else if (['project_manager', 'manager'].includes(userRole)) {
-      query.$or = [{ employee: employeeId }, { visibility: { $in: ['team', 'company'] } }];
+      await applySubjectFilter(query, 'employee', req, 'goals');
+    } else if (userRole === 'hr') {
+      await applySubjectFilter(query, 'employee', req, 'goals');
     }
 
     const goals = await Goal.find(query)

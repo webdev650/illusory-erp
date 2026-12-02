@@ -40,9 +40,10 @@ export const CommandPalette = ({ isOpen, onClose }) => {
     // Fetch searchable items when palette opens
     const fetchSearchData = async () => {
       try {
-        const [projRes, taskRes] = await Promise.all([
+        const [projRes, taskRes, empRes] = await Promise.all([
           api.get('/projects?limit=20').catch(() => ({ success: false })),
           api.get('/tasks?limit=25').catch(() => ({ success: false })),
+          api.get('/employees?limit=25').catch(() => ({ success: false })),
         ]);
         if (projRes.success && projRes.data?.projects) {
           setProjects(projRes.data.projects);
@@ -50,12 +51,32 @@ export const CommandPalette = ({ isOpen, onClose }) => {
         if (taskRes.success && taskRes.data?.tasks) {
           setTasks(taskRes.data.tasks);
         }
+        if (empRes.success && empRes.data?.employees) {
+          setEmployees(empRes.data.employees);
+        }
       } catch {
         //
       }
     };
     fetchSearchData();
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !query.trim()) return;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.get(`/search?q=${encodeURIComponent(query.trim())}`);
+        if (res.success && res.data) {
+          if (res.data.employees) setEmployees(res.data.employees);
+          if (res.data.projects) setProjects(res.data.projects);
+          if (res.data.tasks) setTasks(res.data.tasks);
+        }
+      } catch {
+        // Ignore
+      }
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [isOpen, query]);
 
   // Build searchable items list
   const results = useMemo(() => {
@@ -169,8 +190,27 @@ export const CommandPalette = ({ isOpen, onClose }) => {
       }
     });
 
+    // 5. People (Visibility-scoped Public Cards)
+    employees.forEach((emp) => {
+      const fullName = `${emp.personal?.firstName || ''} ${emp.personal?.lastName || ''}`.trim();
+      const desig = emp.employment?.designation || '';
+      if (!q || fullName.toLowerCase().includes(q) || desig.toLowerCase().includes(q)) {
+        list.push({
+          type: 'Person',
+          id: `emp-${emp._id}`,
+          title: fullName,
+          subtitle: `${desig || 'Team Member'}${emp.availabilityStatus ? ` • ${emp.availabilityStatus.replace('_', ' ')}` : ''}`,
+          icon: Users,
+          action: () => {
+            navigate(emp.isProtectedCard ? '/hrms/directory' : `/hrms/employees/${emp._id}`);
+            onClose();
+          },
+        });
+      }
+    });
+
     return list.slice(0, 15);
-  }, [query, projects, tasks, hasPermission, navigate, onClose, toggleTheme]);
+  }, [query, projects, tasks, employees, hasPermission, navigate, onClose, toggleTheme]);
 
   // Keyboard navigation inside list
   useEffect(() => {

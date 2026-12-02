@@ -4,10 +4,15 @@ import { ApprovalRequest } from '../models/ApprovalRequest.js';
 import { Holiday } from '../models/Holiday.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import { normalizeToKolkataMidnight } from '../utils/dateUtils.js';
+import { applySubjectFilter } from '../services/visibility.service.js';
 
 export const getHRDashboardMetrics = async (req, res, next) => {
   try {
     const today = normalizeToKolkataMidnight(new Date());
+
+    const empFilter = await applySubjectFilter({ status: 'active', isDeleted: false }, '_id', req, 'dashboards');
+    const attBaseFilter = await applySubjectFilter({}, 'employee', req, 'dashboards');
+    const approvalFilter = await applySubjectFilter({ status: 'pending' }, 'requestedBy', req, 'approvals');
 
     const [
       totalActiveEmployees,
@@ -15,9 +20,9 @@ export const getHRDashboardMetrics = async (req, res, next) => {
       pendingApprovalsCount,
       upcomingHolidays,
     ] = await Promise.all([
-      Employee.countDocuments({ status: 'active', isDeleted: false }),
-      Attendance.find({ date: today }),
-      ApprovalRequest.countDocuments({ status: 'pending' }),
+      Employee.countDocuments(empFilter),
+      Attendance.find({ ...attBaseFilter, date: today }),
+      ApprovalRequest.countDocuments(approvalFilter),
       Holiday.find({ date: { $gte: today } }).sort({ date: 1 }).limit(3),
     ]);
 
@@ -34,6 +39,7 @@ export const getHRDashboardMetrics = async (req, res, next) => {
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
 
     const historicalRecords = await Attendance.find({
+      ...attBaseFilter,
       date: { $gte: thirtyDaysAgo, $lte: today },
     });
 

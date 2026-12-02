@@ -60,6 +60,10 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    privacyNoticeAcceptedAt: {
+      type: Date,
+      default: null,
+    },
     failedLoginAttempts: {
       type: Number,
       default: 0,

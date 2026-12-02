@@ -20,8 +20,11 @@ import attendanceRoutes from './attendance.routes.js';
 import letterRoutes from './letter.routes.js';
 import performanceRoutes from './performance.routes.js';
 import configRoutes from './config.routes.js';
+import visibilityRoutes from './visibility.routes.js';
+import adminRoutes from './admin.routes.js';
 import { getMyPerformance } from '../controllers/performance.controller.js';
 import { getResolvedHomeGreeting } from '../controllers/menuConfig.controller.js';
+import { globalSearch } from '../controllers/visibility.controller.js';
 import { requireAuth } from '../middleware/auth.js';
 import { verifyPublicLetter } from '../controllers/letter.controller.js';
 
@@ -61,5 +64,8 @@ router.use('/activity', activityRoutes);
 router.use('/assets', assetRoutes);
 router.use('/preferences', preferenceRoutes);
 router.use('/configurations', configRoutes);
+router.use('/visibility', visibilityRoutes);
+router.use('/admin', adminRoutes);
+router.get('/search', requireAuth, globalSearch);
 
 export default router;

@@ -2,6 +2,7 @@ import { User } from '../models/User.js';
 import { Role } from '../models/Role.js';
 import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { logAudit } from '../middleware/audit.js';
+import { invalidateHierarchyCache } from '../services/visibility.service.js';
 
 export const listUsers = async (req, res, next) => {
   try {
@@ -50,6 +51,7 @@ export const createUser = async (req, res, next) => {
     });
 
     const populated = await User.findById(user._id).populate('role').populate('employee');
+    await invalidateHierarchyCache();
 
     await logAudit({
       req,
@@ -93,6 +95,7 @@ export const toggleUserStatus = async (req, res, next) => {
 
     targetUser.isActive = !targetUser.isActive;
     await targetUser.save();
+    await invalidateHierarchyCache();
 
     await logAudit({
       req,

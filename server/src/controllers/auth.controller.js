@@ -140,6 +140,7 @@ export const login = async (req, res, next) => {
           role: user.role,
           employee: user.employee,
           mustChangePassword: Boolean(user.mustChangePassword),
+          privacyNoticeAcceptedAt: user.privacyNoticeAcceptedAt || null,
           lastLoginAt: user.lastLoginAt,
         },
       },
@@ -179,6 +180,7 @@ export const refreshToken = async (req, res, next) => {
           role: user.role,
           employee: user.employee,
           mustChangePassword: Boolean(user.mustChangePassword),
+          privacyNoticeAcceptedAt: user.privacyNoticeAcceptedAt || null,
           lastLoginAt: user.lastLoginAt,
         },
       },
@@ -320,6 +322,14 @@ export const getMe = async (req, res, next) => {
       employee: user.employee,
       mustChangePassword: Boolean(user.mustChangePassword),
       lastLoginAt: user.lastLoginAt,
+      privacyNoticeAcceptedAt: user.privacyNoticeAcceptedAt || null,
+      isViewAs: Boolean(req.isViewAs),
+      viewAsSessionId: req.viewAsSessionId || null,
+      realUser: req.isViewAs && req.realUser ? {
+        id: req.realUser._id,
+        email: req.realUser.email,
+        roleKey: req.realUserRole,
+      } : null,
     });
   } catch (error) {
     next(error);
