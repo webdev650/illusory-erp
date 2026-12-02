@@ -16,6 +16,7 @@ export const Layout = () => {
   const { user, role, isViewAs, stopViewAs, acknowledgePrivacyNotice } = useAuth();
   const [ackLoading, setAckLoading] = useState(false);
   const [ackError, setAckError] = useState('');
+  const [noticeBypassed, setNoticeBypassed] = useState(false);
 
   const isCollapsed = preferences?.sidebarCollapsed ?? false;
   const displayViewAsName = user?.employee?.personal
@@ -27,7 +28,8 @@ export const Layout = () => {
     role !== 'super_admin' &&
     !user.mustChangePassword &&
     !user.privacyNoticeAcceptedAt &&
-    !isViewAs;
+    !isViewAs &&
+    !noticeBypassed;
 
   const handleAckNotice = async () => {
     setAckLoading(true);
@@ -35,7 +37,12 @@ export const Layout = () => {
     try {
       await acknowledgePrivacyNotice();
     } catch (err) {
-      setAckError(err?.response?.data?.message || 'Unable to save acknowledgement. Please try again.');
+      if (err?.status === 404) {
+        // Backend is still rolling out the new visibility endpoint; don't block the employee from clocking in
+        setNoticeBypassed(true);
+      } else {
+        setAckError(err?.message || 'Unable to save acknowledgement. Please try again.');
+      }
     } finally {
       setAckLoading(false);
     }
