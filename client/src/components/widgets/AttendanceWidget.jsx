@@ -46,13 +46,18 @@ export const AttendanceWidget = ({ onStatusChange }) => {
   const [earlyExitModalOpen, setEarlyExitModalOpen] = useState(false);
   const [earlyExitMessage, setEarlyExitMessage] = useState('');
 
-  // Live timer seconds
+  // Live timer seconds & server clock skew offset
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [serverOffsetMs, setServerOffsetMs] = useState(0);
+
+  // Per-entry "..." menu and View Details modal
+  const [openLogMenuIdx, setOpenLogMenuIdx] = useState(null);
+  const [selectedLogDetail, setSelectedLogDetail] = useState(null);
 
   const toISTDateStr = (d) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(d));
 
-  const isToday = toISTDateStr(selectedDate) === toISTDateStr(new Date());
+  const isToday = toISTDateStr(selectedDate) === toISTDateStr(new Date(Date.now() + serverOffsetMs));
 
   const fetchAttendance = useCallback(async () => {
     try {
@@ -61,6 +66,9 @@ export const AttendanceWidget = ({ onStatusChange }) => {
       const res = await api.get(`/hr/attendance/today?date=${dateParam}`);
       if (res.success && res.data) {
         setData(res.data);
+        if (res.data.serverTime) {
+          setServerOffsetMs(new Date(res.data.serverTime).getTime() - Date.now());
+        }
       }
     } catch (err) {
       //
@@ -98,14 +106,15 @@ export const AttendanceWidget = ({ onStatusChange }) => {
     const checkInTime = new Date(record.checkIn).getTime();
 
     const updateTimer = () => {
-      const now = record.checkOut ? new Date(record.checkOut).getTime() : Date.now();
+      const serverNow = Date.now() + serverOffsetMs;
+      const now = record.checkOut ? new Date(record.checkOut).getTime() : serverNow;
 
       // Total breaks in ms
       let breakMs = 0;
       if (record.breaks && record.breaks.length > 0) {
         record.breaks.forEach((b) => {
           const bStart = new Date(b.start).getTime();
-          const bEnd = b.end ? new Date(b.end).getTime() : (record.checkOut ? now : Date.now());
+          const bEnd = b.end ? new Date(b.end).getTime() : (record.checkOut ? now : serverNow);
           breakMs += Math.max(0, bEnd - bStart);
         });
       }
@@ -117,7 +126,7 @@ export const AttendanceWidget = ({ onStatusChange }) => {
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
-  }, [data, isToday]);
+  }, [data, isToday, serverOffsetMs]);
 
   // Check early exit threshold before clocking out (Asia/Kolkata time)
   const checkEarlyExit = () => {
@@ -315,7 +324,7 @@ export const AttendanceWidget = ({ onStatusChange }) => {
                   ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                   : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
               }`}>
-                {isOnBreak ? 'On Break' : 'Clocked In'}
+                {isOnBreak ? 'On break' : 'Clocked in'}
               </span>
             ) : (
               <span className="text-[10px] font-semibold text-slate-400">
@@ -512,15 +521,44 @@ export const AttendanceWidget = ({ onStatusChange }) => {
                       </div>
                     </div>
 
-                    <div className="flex items-center space-x-1 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
+                    <div className="relative flex items-center space-x-1 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
                       <span>{log.time.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}</span>
                       <button
-                        onClick={() => setRegularizeModalOpen(true)}
-                        className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                        title="Adjust log"
+                        type="button"
+                        onClick={() => setOpenLogMenuIdx(openLogMenuIdx === idx ? null : idx)}
+                        className="p-1.5 min-w-[28px] min-h-[28px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50 cursor-pointer"
+                        title="Entry actions"
+                        aria-label="Entry actions"
                       >
-                        <MoreVertical className="w-3 h-3" />
+                        <MoreVertical className="w-3.5 h-3.5" />
                       </button>
+                      {openLogMenuIdx === idx && (
+                        <>
+                          <div className="fixed inset-0 z-20" onClick={() => setOpenLogMenuIdx(null)} />
+                          <div className="absolute right-0 top-7 w-40 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg py-1 z-30 font-sans text-xs">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenLogMenuIdx(null);
+                                setSelectedLogDetail(log);
+                              }}
+                              className="w-full text-left px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                            >
+                              View details
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenLogMenuIdx(null);
+                                setRegularizeModalOpen(true);
+                              }}
+                              className="w-full text-left px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-brand-600 dark:text-brand-400 font-medium cursor-pointer"
+                            >
+                              Request correction
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 );
@@ -571,13 +609,13 @@ export const AttendanceWidget = ({ onStatusChange }) => {
         }}
       />
 
-      {/* Early Exit Confirmation Dialog */}
+      {/* Early Exit Confirmation Dialog (Bottom sheet on phone, centered modal on desktop) */}
       {earlyExitModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs sm:p-4 animate-fade-in"
           role="dialog"
         >
-          <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+          <div className="w-full sm:max-w-sm bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl p-6 pb-8 sm:pb-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="w-12 h-12 bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 rounded-2xl flex items-center justify-center">
               <AlertTriangle className="w-6 h-6" />
             </div>
@@ -605,6 +643,55 @@ export const AttendanceWidget = ({ onStatusChange }) => {
               >
                 Clock Out Anyway
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Punch Entry View Details Dialog */}
+      {selectedLogDetail && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs sm:p-4"
+          role="dialog"
+          onClick={() => setSelectedLogDetail(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl p-6 pb-8 sm:pb-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-3"
+          >
+            <h4 className="text-base font-bold text-slate-900 dark:text-white">{selectedLogDetail.type} Details</h4>
+            <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+              <p>
+                <strong>Time (IST):</strong>{' '}
+                {selectedLogDetail.time.toLocaleString('en-IN', {
+                  timeZone: 'Asia/Kolkata',
+                  dateStyle: 'medium',
+                  timeStyle: 'medium',
+                })}
+              </p>
+              {selectedLogDetail.note && (
+                <p>
+                  <strong>Note / Late Reason:</strong> {selectedLogDetail.note}
+                </p>
+              )}
+              <p>
+                <strong>Recorded Source:</strong> {record?.source || 'web'}
+              </p>
+            </div>
+            <div className="pt-2 flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setSelectedLogDetail(null)}>
+                Close
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setSelectedLogDetail(null);
+                  setRegularizeModalOpen(true);
+                }}
+              >
+                Request Correction
+              </Button>
             </div>
           </div>
         </div>

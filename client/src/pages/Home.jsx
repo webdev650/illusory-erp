@@ -35,12 +35,15 @@ import ChartsWidget from '../components/widgets/ChartsWidget';
 import MyTicketsWidget from '../components/widgets/MyTicketsWidget';
 import PendingPoliciesWidget from '../components/widgets/PendingPoliciesWidget';
 import TodaysMeetingsWidget from '../components/widgets/TodaysMeetingsWidget';
+import MyRequestsWidget from '../components/widgets/MyRequestsWidget';
 import SortableWidget from '../components/widgets/SortableWidget';
 
 import { Button } from '../components/ui';
 import {
   SlidersHorizontal,
   RotateCcw,
+  RefreshCw,
+  GripVertical,
   Check,
   Sparkles,
 } from 'lucide-react';
@@ -62,10 +65,12 @@ export const Home = () => {
     return () => window.removeEventListener('previewRoleChanged', syncPreviewRole);
   }, []);
 
+  const [refreshTick, setRefreshTick] = useState(0);
+
   const effectiveRole = previewRole || role || 'employee';
   const hasEmployeeProfile = Boolean(user?.employee?._id || user?.employee);
   const isAttendanceTracked = user?.employee?.employment?.attendanceTracked !== false;
-  const shouldShowAttendance = hasEmployeeProfile && isAttendanceTracked;
+  const shouldShowAttendance = effectiveRole !== 'super_admin' && hasEmployeeProfile && isAttendanceTracked;
 
   const isAdminOrHr = ['super_admin', 'admin', 'hr'].includes(effectiveRole) || (!previewRole && hasPermission('dashboard.read'));
   const isManagerOrAdmin = ['super_admin', 'admin', 'hr', 'project_manager', 'manager'].includes(effectiveRole);
@@ -83,20 +88,17 @@ export const Home = () => {
     })
   );
 
-  // Default layout tailored per role
+  // Default layout tailored per role (Employee Home matches Section 1 spec)
   const defaultLeftLayout = isEmployeeRole
     ? [
         'welcome',
-        'todays_meetings',
         'my_tasks',
         'tasks_due',
-        'my_tickets',
-        'pending_policies',
         'leave_balance',
         'upcoming_holidays',
         'announcements',
         'celebrations',
-        'pending_approvals',
+        'my_requests',
       ]
     : [
         'welcome',
@@ -162,6 +164,8 @@ export const Home = () => {
         return isManagerOrAdmin ? <TeamOnLeaveWidget /> : null;
       case 'pending_approvals':
         return <PendingApprovalsWidget />;
+      case 'my_requests':
+        return <MyRequestsWidget />;
       case 'my_tickets':
         return <MyTicketsWidget />;
       case 'pending_policies':
@@ -182,49 +186,15 @@ export const Home = () => {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top dashboard action bar */}
-      <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Studio Dashboard
-          </h1>
-          <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-            Your live operational command center
-          </p>
-        </div>
-
-        <div className="flex items-center space-x-2">
-          {isCustomizeMode && (
-            <Button
-              variant="outline"
-              size="sm"
-              icon={RotateCcw}
-              onClick={() => resetLayout()}
-            >
-              Reset Layout
-            </Button>
-          )}
-
-          <Button
-            variant={isCustomizeMode ? 'primary' : 'outline'}
-            size="sm"
-            icon={isCustomizeMode ? Check : SlidersHorizontal}
-            onClick={() => setIsCustomizeMode(!isCustomizeMode)}
-          >
-            {isCustomizeMode ? 'Finish Customizing' : 'Customize Layout'}
-          </Button>
-        </div>
-      </div>
-
+    <div className="space-y-6" key={refreshTick}>
       {/* Mobile Top Attendance Card (<1024px): Prominent Clock-in right at the top */}
       {shouldShowAttendance && (
-        <div className="lg:hidden mb-6">
+        <div className="lg:hidden mb-4">
           <AttendanceWidget />
         </div>
       )}
 
-      {/* Two-Column Main Layout: LEFT (Wide) & RIGHT (Attendance & Small Widgets) */}
+      {/* Two-Column Main Layout: LEFT (Banner + Widgets) & RIGHT (Toolbar + Attendance) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT COLUMN: Wide widget stack (7 cols on lg, 8 cols on xl) */}
         <div className="lg:col-span-7 xl:col-span-8 space-y-6 min-w-0">
@@ -232,7 +202,7 @@ export const Home = () => {
             <div className="p-12 text-center bg-white dark:bg-slate-800 rounded-3xl border border-dashed border-slate-200 dark:border-slate-700">
               <Sparkles className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
               <p className="text-base font-semibold text-slate-700 dark:text-slate-200">Nothing here yet</p>
-              <p className="text-xs text-slate-400 mt-1">Your home dashboard is currently clear. Click "Customize Layout" above to add widgets.</p>
+              <p className="text-xs text-slate-400 mt-1">Click Customize above to add widgets to your workspace.</p>
             </div>
           ) : (
             <DndContext
@@ -260,20 +230,60 @@ export const Home = () => {
           )}
         </div>
 
-        {/* RIGHT COLUMN: Narrow fixed column (5 cols on lg, 4 cols on xl) */}
-        <div className="lg:col-span-5 xl:col-span-4 space-y-6">
-          {/* Top fixed Attendance Widget (shown on desktop only for tracked staff) */}
+        {/* RIGHT COLUMN: Toolbar ("Drag to reorder", Reset Layout, Refresh, Customise) + Attendance Card */}
+        <div className="lg:col-span-5 xl:col-span-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <button
+              type="button"
+              onClick={() => setIsCustomizeMode(!isCustomizeMode)}
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                isCustomizeMode
+                  ? 'text-brand-600 dark:text-brand-400'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+              }`}
+              title="Toggle drag-to-reorder mode"
+            >
+              <GripVertical className="w-3.5 h-3.5" />
+              <span>{isCustomizeMode ? 'Finish reordering' : 'Drag to reorder'}</span>
+            </button>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                icon={RotateCcw}
+                onClick={() => resetLayout()}
+                title="Reset Layout"
+              >
+                Reset Layout
+              </Button>
+              <button
+                type="button"
+                onClick={() => setRefreshTick((t) => t + 1)}
+                className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
+                title="Refresh widgets"
+                aria-label="Refresh"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => outletCtx?.onOpenCustomizeDrawer?.() || setIsCustomizeMode((v) => !v)}
+                className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
+                title="Customise widgets"
+                aria-label="Customise"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Top fixed Attendance Widget (shown on desktop only for tracked non-SA staff) */}
           {shouldShowAttendance && (
             <div className="hidden lg:block">
               <AttendanceWidget />
             </div>
           )}
-
-          {/* Celebrations this week */}
-          <CelebrationsWidget />
-
-          {/* Upcoming holidays */}
-          <HolidaysWidget />
         </div>
       </div>
     </div>

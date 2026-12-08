@@ -22,6 +22,7 @@ import { Support } from './pages/Support';
 import { Utilities } from './pages/Utilities';
 import { Meetings } from './pages/Meetings';
 import { Notifications } from './pages/Notifications';
+import { AccountSetup } from './pages/AccountSetup';
 import { ComingSoon } from './pages/ComingSoon';
 import { Clients } from './pages/Clients';
 import { Projects } from './pages/Projects';
@@ -233,7 +234,7 @@ export const App = () => {
         <Route
           path="hrms/letters"
           element={
-            <ProtectedRoute requiredPermission={['document.manage', 'letter.view', 'letter.generate']}>
+            <ProtectedRoute requiredPermission={['document.manage', 'letter.view', 'letter.generate', 'letter.readSelf']}>
               <LettersAndDocuments />
             </ProtectedRoute>
           }
@@ -241,7 +242,7 @@ export const App = () => {
         <Route
           path="hrms/warnings"
           element={
-            <ProtectedRoute requiredPermission="hr.access">
+            <ProtectedRoute requiredPermission={['hr.access', 'employee.readSelf']}>
               <Warnings />
             </ProtectedRoute>
           }
@@ -251,6 +252,14 @@ export const App = () => {
           element={
             <ProtectedRoute requiredPermission="performance.viewOwn">
               <Performance />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="hr/account-setup"
+          element={
+            <ProtectedRoute requiredPermission={['hr.access', 'employee.update']}>
+              <AccountSetup />
             </ProtectedRoute>
           }
         />
@@ -278,20 +287,6 @@ export const App = () => {
                 'Design, frontend, and engineering training curriculums',
                 'Certifications repository and automatic renewal alerts',
                 'Senior mentorship pairing and 1-on-1 development tracking',
-              ]}
-            />
-          }
-        />
-        <Route
-          path="hrms/performance"
-          element={
-            <ModuleComingSoon
-              title="Performance Management"
-              description="Quarterly OKRs, 360-degree reviews, and annual appraisal cycles."
-              features={[
-                'Quarterly OKR and project KPI tracking',
-                'Self-appraisals, peer reviews, and manager scorecards',
-                'Objective compensation and promotion recommendations',
               ]}
             />
           }

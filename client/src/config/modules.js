@@ -107,10 +107,19 @@ export const ERP_MODULES = [
         key: 'hrms-employees',
         label: 'Company Directory',
         icon: 'Users',
-        path: '/hrms/employees',
+        path: '/utilities/directory',
         status: 'live',
         requiredPermission: ['employee.read', 'employee.readSelf'],
-        description: 'Staff directory with grid/table views, profiles, and export options',
+        description: 'Staff directory with public cards and availability status',
+      },
+      {
+        key: 'hr-account-setup',
+        label: 'Account Setup (HR)',
+        icon: 'ShieldCheck',
+        path: '/hr/account-setup',
+        status: 'live',
+        requiredPermission: ['hr.access', 'employee.update'],
+        description: 'Reset temp passwords, assign 7.75h shifts, and set reporting managers',
       },
       // Management & Admin only subpages below:
       {

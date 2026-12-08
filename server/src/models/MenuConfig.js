@@ -66,7 +66,7 @@ export const DEFAULT_ROLE_MENUS = [
     topTabs: [
       { label: 'Home', path: '/', key: 'home' },
       { label: 'Tasks', path: '/tasks', key: 'tasks' },
-      { label: 'Meetings', path: '/modules/meetings', key: 'meetings' },
+      { label: 'Meeting(s)', path: '/meetings', key: 'meetings' },
     ],
   },
   {

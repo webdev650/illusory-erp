@@ -1,11 +1,13 @@
 import React from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { ERP_MODULES } from '../config/modules';
+import { useAuth } from '../context/AuthContext';
 import { Card, Badge, Button } from '../components/ui';
-import { Sparkles, ArrowLeft, Clock, CheckCircle2 } from 'lucide-react';
+import { Sparkles, ArrowLeft, Clock, CheckCircle2, ShieldAlert } from 'lucide-react';
 
 export const ComingSoon = () => {
   const location = useLocation();
+  const { hasPermission, role } = useAuth();
   const currentPath = location.pathname;
 
   // Find module details in registry
@@ -18,6 +20,26 @@ export const ComingSoon = () => {
       'Exportable analytics and multi-tier approvals',
     ],
   };
+
+  if (mod.requiredPermission && !hasPermission(mod.requiredPermission)) {
+    return (
+      <div className="p-8 max-w-xl mx-auto my-16 text-center bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
+        <div className="w-14 h-14 bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+          <ShieldAlert className="w-7 h-7" />
+        </div>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">403 — Access Denied</h2>
+        <p className="text-sm text-slate-500 mb-6">
+          Your role (<span className="font-semibold text-slate-700 dark:text-slate-300 uppercase">{role}</span>) does not have permission to view this module.
+        </p>
+        <Link
+          to="/"
+          className="inline-flex items-center px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl transition-colors"
+        >
+          Return to Dashboard
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="py-12 px-4 max-w-2xl mx-auto">

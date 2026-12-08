@@ -6,6 +6,11 @@ import CompanyFaq from '../models/CompanyFaq.js';
 import KnowledgeArticle from '../models/KnowledgeArticle.js';
 import MeetingRoom from '../models/MeetingRoom.js';
 import QuickLink from '../models/QuickLink.js';
+import Employee from '../models/Employee.js';
+import User from '../models/User.js';
+import Department from '../models/Department.js';
+import Shift from '../models/Shift.js';
+import { invalidateHierarchyCache } from './visibility.service.js';
 
 /**
  * Syncs ROLE_PERMISSIONS onto Role documents idempotently (merges new keys without wiping custom ones).
@@ -155,7 +160,84 @@ export const seedSupportUtilitiesSamples = async () => {
   }
 };
 
+export const ensureDemoTestEmployees = async () => {
+  const [empRole, dept, defaultShift, hrEmp] = await Promise.all([
+    Role.findOne({ key: 'employee' }),
+    Department.findOne({ isDeleted: false }),
+    Shift.findOne({ isDefault: true }),
+    Employee.findOne({ 'personal.officialEmail': 'hr@illusorydesignstudios.com', isDeleted: false }),
+  ]);
+  if (!empRole || !dept) return [];
+
+  const demoDefs = [
+    {
+      employeeId: 'IDS-DEMO-001',
+      firstName: 'Test',
+      lastName: 'Employee 1',
+      email: 'test.employee1@illusorydesignstudios.com',
+      phone: '9000000001',
+      designation: 'QA & Product Tester',
+      remoteWorkAllowed: true,
+    },
+    {
+      employeeId: 'IDS-DEMO-002',
+      firstName: 'Test',
+      lastName: 'Employee 2',
+      email: 'test.employee2@illusorydesignstudios.com',
+      phone: '9000000002',
+      designation: 'Studio Tester',
+      remoteWorkAllowed: false,
+    },
+  ];
+
+  const passHash = await User.hashPassword('DemoTest@12345');
+  const results = [];
+
+  for (const d of demoDefs) {
+    let emp = await Employee.findOne({ employeeId: d.employeeId });
+    if (!emp) {
+      emp = await Employee.create({
+        employeeId: d.employeeId,
+        isDemo: true,
+        status: 'active',
+        personal: {
+          firstName: d.firstName,
+          lastName: d.lastName,
+          phone: d.phone,
+          officialEmail: d.email,
+        },
+        employment: {
+          department: dept._id,
+          designation: d.designation,
+          shift: defaultShift?._id || null,
+          reportingManager: hrEmp?._id || null,
+          attendanceTracked: true,
+          remoteWorkAllowed: d.remoteWorkAllowed,
+        },
+      });
+    }
+
+    let user = await User.findOne({ email: d.email });
+    if (!user) {
+      user = await User.create({
+        email: d.email,
+        passwordHash: passHash,
+        role: empRole._id,
+        employee: emp._id,
+        isActive: true,
+        mustChangePassword: false,
+        privacyNoticeAcceptedAt: new Date(),
+      });
+    }
+    results.push({ employeeId: emp.employeeId, name: `${d.firstName} ${d.lastName}`, email: d.email });
+  }
+
+  await invalidateHierarchyCache();
+  return results;
+};
+
 export default {
   syncRolePermissionsCatalog,
   seedSupportUtilitiesSamples,
+  ensureDemoTestEmployees,
 };

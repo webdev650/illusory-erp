@@ -107,10 +107,10 @@ export const Layout = () => {
       {/* Sidebar Navigation */}
       <Sidebar isMobileOpen={isMobileOpen} setIsMobileOpen={setIsMobileOpen} />
 
-      {/* Main Content Container with dynamic left padding based on collapse state */}
+      {/* Main Content Container with dynamic left padding based on single 230px/68px sidebar */}
       <div
         className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out ${
-          isCollapsed ? 'lg:pl-16' : 'lg:pl-72'
+          isCollapsed ? 'lg:pl-[68px]' : 'lg:pl-[230px]'
         }`}
       >
         <Navbar

@@ -111,18 +111,18 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
     employee: [
       { label: 'Home', path: '/', key: 'home' },
       { label: 'Tasks', path: '/tasks', key: 'tasks' },
-      { label: 'Meetings', path: '/modules/meetings', key: 'meetings' },
+      { label: 'Meeting(s)', path: '/meetings', key: 'meetings' },
     ],
     manager: [
       { label: 'Home', path: '/', key: 'home' },
       { label: 'Tasks', path: '/tasks', key: 'tasks' },
-      { label: 'Meetings', path: '/modules/meetings', key: 'meetings' },
+      { label: 'Meeting(s)', path: '/meetings', key: 'meetings' },
       { label: 'Approvals', path: '/approvals', key: 'approvals' },
     ],
     project_manager: [
       { label: 'Home', path: '/', key: 'home' },
       { label: 'Tasks', path: '/tasks', key: 'tasks' },
-      { label: 'Meetings', path: '/modules/meetings', key: 'meetings' },
+      { label: 'Meeting(s)', path: '/meetings', key: 'meetings' },
       { label: 'Approvals', path: '/approvals', key: 'approvals' },
     ],
     hr: [
@@ -131,7 +131,7 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
       { label: 'Tasks', path: '/tasks', key: 'tasks' },
       { label: 'Reports', path: '/modules/reports', key: 'reports' },
       { label: 'Approvals', path: '/approvals', key: 'approvals' },
-      { label: 'Meetings', path: '/modules/meetings', key: 'meetings' },
+      { label: 'Meeting(s)', path: '/meetings', key: 'meetings' },
     ],
     super_admin: [
       { label: 'Home', path: '/', key: 'home' },
@@ -139,7 +139,7 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
       { label: 'Tasks', path: '/tasks', key: 'tasks' },
       { label: 'Reports', path: '/modules/reports', key: 'reports' },
       { label: 'Approvals', path: '/approvals', key: 'approvals' },
-      { label: 'Meetings', path: '/modules/meetings', key: 'meetings' },
+      { label: 'Meeting(s)', path: '/meetings', key: 'meetings' },
     ],
   };
 
@@ -289,12 +289,14 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
                 setCalendarOpen(false);
                 setAppsOpen(false);
               }}
-              className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors relative"
+              className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors relative min-w-[40px] min-h-[40px] flex items-center justify-center"
               title="Notifications"
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#111520] animate-pulse" />
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-[#111520]">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
               )}
             </button>
 
@@ -380,21 +382,32 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
           <div className="relative">
             <button
               onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="flex items-center space-x-2 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
+              className="flex items-center space-x-2 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
             >
-              <Avatar
-                src={user?.employee?.personal?.photo?.url}
-                name={displayName}
-                size="sm"
-              />
-              <div className="hidden lg:block text-left">
-                <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 leading-tight">
+              <div className="hidden lg:block text-right">
+                <p className="text-xs font-bold tracking-wide text-slate-800 dark:text-slate-100 leading-tight uppercase">
                   {displayName}
                 </p>
                 <p className="text-[10px] text-slate-400 leading-tight capitalize">
                   {role?.replace('_', ' ')}
                 </p>
               </div>
+              {user?.employee?.personal?.photo?.url ? (
+                <Avatar
+                  src={user.employee.personal.photo.url}
+                  name={displayName}
+                  size="sm"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-orange-500 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
+                  {displayName
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((n) => n[0]?.toUpperCase())
+                    .join('')}
+                </div>
+              )}
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
 
@@ -403,7 +416,7 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
                 <div className="fixed inset-0 z-30" onClick={() => setDropdownOpen(false)} />
                 <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white dark:bg-[#151A26] shadow-soft-lg border border-slate-100 dark:border-slate-800 py-1.5 z-40 text-xs">
                   <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800">
-                    <p className="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                    <p className="font-bold uppercase text-slate-800 dark:text-slate-100 truncate">
                       {displayName}
                     </p>
                     <p className="text-[11px] text-slate-400 truncate">{user?.email}</p>
@@ -414,7 +427,7 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
                       setDropdownOpen(false);
                       navigate('/my-profile');
                     }}
-                    className="w-full flex items-center space-x-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="w-full flex items-center space-x-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <User className="w-4 h-4 text-slate-400" />
                     <span>My Profile</span>
@@ -425,18 +438,29 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
                       setDropdownOpen(false);
                       navigate('/change-password');
                     }}
-                    className="w-full flex items-center space-x-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="w-full flex items-center space-x-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <KeyRound className="w-4 h-4 text-slate-400" />
                     <span>Change Password</span>
                   </button>
 
-                  {/* Dark Mode Toggle */}
+                  <button
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      navigate('/my-profile?tab=sessions');
+                    }}
+                    className="w-full flex items-center space-x-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <Clock className="w-4 h-4 text-slate-400" />
+                    <span>My Sessions</span>
+                  </button>
+
+                  {/* Theme Toggle */}
                   <button
                     onClick={() => {
                       toggleTheme();
                     }}
-                    className="w-full flex items-center justify-between px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="w-full flex items-center justify-between px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <div className="flex items-center space-x-2.5">
                       {preferences.theme === 'dark' ? (
@@ -444,7 +468,7 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
                       ) : (
                         <Moon className="w-4 h-4 text-slate-400" />
                       )}
-                      <span>Appearance</span>
+                      <span>Theme</span>
                     </div>
                     <span className="text-[10px] font-semibold text-slate-400 capitalize">
                       {preferences.theme}
@@ -458,10 +482,10 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
                       setDropdownOpen(false);
                       logout();
                     }}
-                    className="w-full flex items-center space-x-2.5 px-4 py-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                    className="w-full flex items-center space-x-2.5 px-4 py-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 cursor-pointer"
                   >
                     <LogOut className="w-4 h-4" />
-                    <span>Sign Out</span>
+                    <span>Logout</span>
                   </button>
                 </div>
               </>

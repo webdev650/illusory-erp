@@ -55,6 +55,11 @@ import {
 
 // HR Dashboard metrics
 import { getHRDashboardMetrics } from '../controllers/hrDashboard.controller.js';
+import {
+  listAccountSetupStatus,
+  hrResetTempPassword,
+  hrAssignShiftAndManager,
+} from '../controllers/accountSetup.controller.js';
 
 const router = Router();
 
@@ -62,6 +67,11 @@ router.use(requireAuth);
 
 // --- HR Dashboard Metrics ---
 router.get('/dashboard-metrics', requirePermission('hr.access'), getHRDashboardMetrics);
+
+// --- HR Account Setup (Temp Password Reset, Shift, Manager) ---
+router.get('/account-setup', requirePermission(['hr.access', 'employee.update']), listAccountSetupStatus);
+router.post('/account-setup/:employeeId/reset-password', requirePermission(['hr.access', 'employee.update']), hrResetTempPassword);
+router.patch('/account-setup/:employeeId', requirePermission(['hr.access', 'employee.update']), hrAssignShiftAndManager);
 
 // --- Attendance Endpoints ---
 router.post('/attendance/check-in', checkIn);

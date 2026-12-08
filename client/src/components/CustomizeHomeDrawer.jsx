@@ -20,6 +20,7 @@ const WIDGET_DEFINITIONS = [
   { key: 'leave_balance', label: 'Leave Balance Cards' },
   { key: 'team_on_leave', label: 'Team on Leave Today' },
   { key: 'pending_approvals', label: 'Pending Approvals Queue' },
+  { key: 'my_requests', label: 'My Requests Status' },
   { key: 'my_tickets', label: 'My Support Tickets' },
   { key: 'pending_policies', label: 'Pending Policy Acknowledgements' },
   { key: 'todays_meetings', label: "Today's Meetings" },
