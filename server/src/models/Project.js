@@ -108,6 +108,43 @@ const projectSchema = new mongoose.Schema(
       enum: ['website', 'branding', 'app', 'social_media', 'marketing', 'video', 'other'],
       default: 'website'
     },
+    category: {
+      type: String,
+      trim: true,
+      default: 'Development',
+      index: true
+    },
+    projectSeries: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      maxlength: 12
+    },
+    mode: {
+      type: String,
+      enum: ['free', 'strict'],
+      default: 'free'
+    },
+    requirements: {
+      type: String,
+      trim: true,
+      default: ''
+    },
+    company: {
+      type: String,
+      trim: true,
+      default: 'Illusory Design Studios Pvt. Ltd.'
+    },
+    workflow: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ProjectWorkflow',
+      default: null
+    },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
     status: {
       type: String,
       enum: ['planning', 'active', 'on_hold', 'completed', 'cancelled'],

@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import Task from '../models/Task.js';
 import TaskComment from '../models/TaskComment.js';
@@ -9,6 +10,7 @@ import { logAudit } from '../middleware/audit.js';
 import { recalculateProjectProgress } from './project.controller.js';
 import { notifyEmployee } from '../services/notification.service.js';
 import { visibleSubjectIds, toIdStr } from '../services/visibility.service.js';
+import { validateWorkflowTransition } from '../services/projectModule.service.js';
 
 /**
  * Helper to check whether user is authorized to edit a specific task
@@ -24,7 +26,7 @@ export const canUserEditTask = async (task, req) => {
     ['super_admin', 'admin'].includes(req.user?.role?.key);
   if (isSuperAdminOrAdmin) return true;
 
-  const userEmpId = req.user.employee?.toString();
+  const userEmpId = toIdStr(req.user.employee);
   if (!userEmpId) return false;
 
   const isAssignee = Array.isArray(task.assignees) && task.assignees.some((a) => a.toString() === userEmpId);
@@ -510,7 +512,7 @@ export const updateTask = async (req, res, next) => {
 export const patchTaskStatus = async (req, res, next) => {
   try {
     const { status, order } = req.body;
-    if (!status || !['backlog', 'todo', 'in_progress', 'in_review', 'done', 'blocked'].includes(status)) {
+    if (!status || typeof status !== 'string' || !status.trim()) {
       return sendError(res, 'Valid status is required', 400);
     }
 
@@ -520,6 +522,25 @@ export const patchTaskStatus = async (req, res, next) => {
     const canEdit = await canUserEditTask(task, req);
     if (!canEdit) {
       return sendError(res, 'You can only edit tasks assigned to you or in projects you manage', 403);
+    }
+
+    const project = await Project.findById(task.project).lean();
+    if (project && project.mode === 'strict') {
+      const targetCount = await Task.countDocuments({
+        project: task.project,
+        status,
+        isDeleted: false,
+      });
+      const transitionCheck = await validateWorkflowTransition({
+        project,
+        fromStatus: task.status,
+        toStatus: status,
+        reqUser: req.user,
+        targetCount,
+      });
+      if (!transitionCheck.allowed) {
+        return sendError(res, transitionCheck.reason, 403);
+      }
     }
 
     const oldStatus = task.status;

@@ -3,6 +3,15 @@ import { requireAuth } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/rbac.js';
 import { upload, taskAttachmentUpload } from '../middleware/upload.js';
 import {
+  getProjectConfig,
+  updateProjectConfig,
+  listWorkflows,
+  createWorkflow,
+  updateWorkflow,
+  deleteWorkflow,
+  getProjectDashboard,
+} from '../controllers/projectConfig.controller.js';
+import {
   getProjects,
   getMyProjects,
   getProjectsSummary,
@@ -25,6 +34,13 @@ router.use(requireAuth);
 router.get('/', requirePermission(['project.read', 'project.readOwn']), getProjects);
 router.get('/my', requirePermission(['project.read', 'project.readOwn']), getMyProjects);
 router.get('/summary', requirePermission(['project.read', 'project.readOwn']), getProjectsSummary);
+router.get('/dashboard', requirePermission(['project.read', 'project.readOwn', 'project.viewOwn', 'project.viewTeam', 'project.viewAll']), getProjectDashboard);
+router.get('/config', requirePermission(['project.read', 'project.readOwn', 'project.viewOwn', 'project.configure']), getProjectConfig);
+router.put('/config', requirePermission('project.configure'), updateProjectConfig);
+router.get('/workflows', requirePermission(['project.read', 'project.readOwn', 'project.viewOwn', 'project.configure']), listWorkflows);
+router.post('/workflows', requirePermission('project.configure'), createWorkflow);
+router.put('/workflows/:id', requirePermission('project.configure'), updateWorkflow);
+router.delete('/workflows/:id', requirePermission('project.configure'), deleteWorkflow);
 router.get('/:id', requirePermission(['project.read', 'project.readOwn']), getProjectById);
 
 router.post('/', requirePermission('project.create'), createProject);

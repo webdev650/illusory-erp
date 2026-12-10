@@ -249,6 +249,16 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
 
         {/* RIGHT: Actions, Command Palette Trigger, Calendar, Notifications, Apps, Profile */}
         <div className="flex items-center space-x-2 sm:space-x-3">
+          {/* Company Switcher (multi-company ready) */}
+          <select
+            aria-label="Company Switcher"
+            defaultValue="Illusory Design Studios Pvt. Ltd."
+            className="hidden lg:block h-8 px-2.5 rounded-lg bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 max-w-[190px] truncate"
+            title="Active Company"
+          >
+            <option value="Illusory Design Studios Pvt. Ltd.">Illusory Design Studios Pvt. Ltd.</option>
+          </select>
+
           {/* Live Punch / Activity Timer Pill */}
           <NavbarTimer />
 

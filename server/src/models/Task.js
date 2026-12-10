@@ -78,8 +78,8 @@ const taskSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'blocked'],
-      default: 'todo',
+      trim: true,
+      default: 'open',
       index: true
     },
     priority: {
@@ -90,7 +90,7 @@ const taskSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['task', 'bug', 'revision', 'design', 'development', 'content', 'other'],
+      trim: true,
       default: 'task'
     },
     startDate: {
@@ -122,6 +122,33 @@ const taskSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Task',
       default: null,
+      index: true
+    },
+    blockedBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Task'
+      }
+    ],
+    followers: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Employee'
+      }
+    ],
+    linkedIssue: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ProjectIssue',
+      default: null
+    },
+    linkedMeeting: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Meeting',
+      default: null
+    },
+    isDemo: {
+      type: Boolean,
+      default: false,
       index: true
     },
     order: {

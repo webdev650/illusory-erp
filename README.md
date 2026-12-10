@@ -476,5 +476,16 @@ Illusory ERP uses one centralized policy engine ([`visibility.service.js`](serve
   - `CrmActivity` (calls, emails, meetings with optional linked `Meeting` creation, Cloudinary attachments, follow-up reminder preview/dispatch gated behind `AttendancePolicy.automationEnabled`).
 - **Permissions**: `crm.view`, `crm.viewTeam`, `crm.viewAll`, `crm.lead.create`, `crm.lead.update`, `crm.lead.delete`, `crm.lead.assign`, `crm.deal.create`, `crm.deal.update`, `crm.deal.delete`, `crm.contact.create`, `crm.contact.update`, `crm.contact.delete`, `crm.account.create`, `crm.account.update`, `crm.account.delete`, `crm.activity.create`, `crm.activity.update`, `crm.activity.delete`, `crm.quote.create`, `crm.quote.approve`, `crm.quote.send`, `crm.import`, `crm.export`, `crm.configure`, `crm.report.view`, `crm.forecast.view`, `crm.viewValue`.
 
+---
+
+## 🧩 Project Module Rebuild (Tasks, Issues, Releases, Config & Dashboards)
+
+- **Second-Level Project Menu**: `Project Dashboard` (`/projects/dashboard`, managers & Super Admin), `Tasks` (`/tasks`), `Issue` (`/projects/issues`), `Meetings` (`/meetings`), `Project Release` (`/projects/releases`), `Projects Setup` (`/projects`), `Project Config` (`/projects/config`), and `My Timesheet` (`/timesheets`).
+- **Workflows & Modes**: `ProjectWorkflow` seeds 3 SAMPLE workflows (`Development`, `Design`, `Marketing`) with status columns, WIP limits, and transition role rules. Projects support `free` and `strict` modes.
+- **Tasks & Issues**: Workflow-driven Kanban Board (collapsible `UnAssigned` strip, horizontal scroll hint, drag-and-drop with workflow checks, quick add, original empty SVG) + Table/List views; `ProjectIssue` (`ISS-0001`) with Table/Kanban toggle, column chooser, comments, and single-active `ActiveTimer` -> `TimeEntry` integration.
+- **Project Release & 21 Test Scenarios**: `ProjectRelease` with semantic versioning, `TestScenario` checklist (21 seeded default scenarios protected against deletion), QA verification (`release.qa`), and manager sign-off (`release.approve`, self-approval blocked) routed through `ApprovalRequest` (`type: 'release'`).
+- **Permissions**: `project.viewOwn`, `project.viewTeam`, `project.viewAll`, `project.configure`, `project.viewBudget`, `task.move`, `task.timer`, `issue.read`, `issue.create`, `issue.update`, `issue.delete`, `issue.assign`, `issue.timer`, `release.read`, `release.create`, `release.qa`, `release.approve`, `testscenario.read`, `testscenario.manage`.
+
+
 
 

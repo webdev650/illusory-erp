@@ -26,6 +26,10 @@ import { AccountSetup } from './pages/AccountSetup';
 import { ComingSoon } from './pages/ComingSoon';
 import { Clients } from './pages/Clients';
 import { Projects } from './pages/Projects';
+import { ProjectDashboard } from './pages/ProjectDashboard';
+import { Issues } from './pages/Issues';
+import { ProjectReleases } from './pages/ProjectReleases';
+import { ProjectConfig } from './pages/ProjectConfig';
 import { ProjectDetail } from './pages/ProjectDetail';
 import { Tasks } from './pages/Tasks';
 import { ActivityTracker } from './pages/ActivityTracker';
@@ -305,6 +309,38 @@ export const App = () => {
         <Route path="approvals" element={<Approvals />} />
 
         {/* Projects Module (Live) */}
+        <Route
+          path="projects/dashboard"
+          element={
+            <ProtectedRoute requiredPermission={['project.viewTeam', 'project.viewAll', 'project.read']}>
+              <ProjectDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="projects/issues"
+          element={
+            <ProtectedRoute requiredPermission={['issue.read', 'task.read', 'task.readOwn']}>
+              <Issues />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="projects/releases"
+          element={
+            <ProtectedRoute requiredPermission={['release.read', 'project.read', 'project.readOwn']}>
+              <ProjectReleases />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="projects/config"
+          element={
+            <ProtectedRoute requiredPermission={['project.configure', 'testscenario.read', 'project.readOwn']}>
+              <ProjectConfig />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="projects"
           element={

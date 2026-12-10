@@ -19,6 +19,11 @@ const activeTimerSchema = new mongoose.Schema(
       ref: 'Task',
       default: null,
     },
+    issue: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ProjectIssue',
+      default: null,
+    },
     description: {
       type: String,
       trim: true,
