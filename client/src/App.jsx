@@ -51,15 +51,22 @@ import LeaveBalanceSettlement from './pages/attendance/LeaveBalanceSettlement';
 import CutoverReadiness from './pages/attendance/CutoverReadiness';
 import AttendanceReports from './pages/attendance/AttendanceReports';
 import PolicyConfirmation from './pages/attendance/PolicyConfirmation';
+import NotFound from './pages/NotFound';
+import LegalPage from './pages/LegalPage';
+import OfflineBanner from './components/OfflineBanner';
 
 export const App = () => {
   return (
-    <Routes>
+    <>
+      <OfflineBanner />
+      <Routes>
       {/* Public routes */}
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/verify/:token" element={<VerifyDocument />} />
+      <Route path="/privacy" element={<LegalPage type="privacy" />} />
+      <Route path="/terms" element={<LegalPage type="terms" />} />
 
       {/* Protected password setup route */}
       <Route
@@ -460,9 +467,10 @@ export const App = () => {
         <Route path="modules/:name" element={<ComingSoon />} />
       </Route>
 
-      {/* Catch-all redirect */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      {/* 404 Not Found */}
+      <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
   );
 };
 

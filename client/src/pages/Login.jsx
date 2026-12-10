@@ -308,6 +308,11 @@ export const Login = () => {
               )}
             </button>
           </form>
+          <footer className="mt-6 pt-4 border-t border-slate-200/70 dark:border-slate-800/70 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <Link to="/privacy" className="hover:text-brand-600 dark:hover:text-brand-400 hover:underline">Privacy Policy</Link>
+            <Link to="/terms" className="hover:text-brand-600 dark:hover:text-brand-400 hover:underline">Terms &amp; Conditions</Link>
+            <a href="mailto:support@illusorydesignstudios.com" className="hover:text-brand-600 dark:hover:text-brand-400 hover:underline">Support</a>
+          </footer>
         </div>
       </div>
     </main>
