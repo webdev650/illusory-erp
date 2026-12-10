@@ -348,13 +348,18 @@ describe('PHASE 3: MANAGE BULK IN/OUT & SHIFT ROSTER TESTS', () => {
 
   // TEST 6: Shift Resolution & Late Calculation
   test('6. Special shift overrides default shift; late calculation adheres to resolved shift', async () => {
-    const dateStr = '2026-11-25'; // Wednesday
+    const dateStr = '2026-12-02'; // Wednesday (non-holiday working day)
 
-    // Default shift: 10:00 (grace 15m) -> punch at 10:25 IST is late by 25 mins
-    const punchUTC_1025 = new Date('2026-11-25T04:55:00.000Z'); // 04:55 UTC = 10:25 IST
-    const punchUTC_1845 = new Date('2026-11-25T13:15:00.000Z'); // 13:15 UTC = 18:45 IST
+    // Default shift: 10:00 (grace 0m) -> punch at 10:25 IST is late by 25 mins
+    const punchUTC_1025 = new Date('2026-12-02T04:55:00.000Z'); // 04:55 UTC = 10:25 IST
+    const punchUTC_1845 = new Date('2026-12-02T13:15:00.000Z'); // 13:15 UTC = 18:45 IST
 
     await AttendanceLog.deleteMany({ employee: testEmp1._id, date: dateStr });
+    await ShiftAssignment.deleteMany({
+      employee: testEmp1._id,
+      startDate: { $lte: new Date(`${dateStr}T23:59:59.999Z`) },
+      endDate: { $gte: new Date(`${dateStr}T00:00:00.000Z`) },
+    });
     await AttendanceLog.create({
       employee: testEmp1._id,
       date: dateStr,
@@ -392,6 +397,11 @@ describe('PHASE 3: MANAGE BULK IN/OUT & SHIFT ROSTER TESTS', () => {
 
     // Ensure no logs
     await AttendanceLog.deleteMany({ employee: testEmp1._id, date: dateStr });
+    await ShiftAssignment.deleteMany({
+      employee: testEmp1._id,
+      startDate: { $lte: new Date(`${dateStr}T23:59:59.999Z`) },
+      endDate: { $gte: new Date(`${dateStr}T00:00:00.000Z`) },
+    });
 
     // Without shift assignment on past day, normally NOT_PA
     // Assign 'deleted' shift (Scheduled Day Off)

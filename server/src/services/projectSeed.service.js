@@ -178,6 +178,7 @@ export const ensureDemoProjectsAndTasks = async () => {
       companyName: 'Demo Studio Client (Sample)',
       status: 'active',
       isSample: true,
+      isDemo: true,
       notes: 'Sample demo client for testing Project module workflows.',
     });
   }

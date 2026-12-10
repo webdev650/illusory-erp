@@ -475,6 +475,14 @@ export const exportAttendance = async (req, res, next) => {
 
     const filename = `Attendance_${emp?.personal?.firstName || 'Staff'}_${year}_${month}`;
 
+    await logAudit({
+      req,
+      action: 'EXPORT',
+      entity: 'Attendance',
+      entityId: employeeId,
+      changes: { filters: { employeeId, year, month, format }, rowCount: rows.length },
+    });
+
     if (format === 'csv') {
       const csv = exportToCsv(rows);
       res.setHeader('Content-Type', 'text/csv');

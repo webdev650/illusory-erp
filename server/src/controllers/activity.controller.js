@@ -1171,6 +1171,17 @@ export const exportActivityData = async (req, res, next) => {
 
     const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
 
+    await logAudit({
+      req,
+      action: 'EXPORT',
+      entity: 'TimeEntry',
+      entityId: null,
+      changes: {
+        filters: { startDate: startDate || null, endDate: endDate || null, format },
+        rowCount: rows.length,
+      },
+    });
+
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename=illusory-timesheet-export-${Date.now()}.csv`);
     return res.status(200).send(csvContent);

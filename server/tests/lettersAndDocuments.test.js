@@ -188,6 +188,31 @@ describe('LETTERS & DOCUMENTS MODULE TEST SUITE', () => {
   });
 
   describe('3. Starter Templates & Unreviewed Sample Safeguard', () => {
+    let tempSampleTplId = null;
+
+    beforeAll(async () => {
+      await seedStarterTemplatesIfEmpty();
+      const existingUnreviewed = await LetterTemplate.findOne({ isSample: true, isReviewed: false });
+      if (!existingUnreviewed) {
+        const created = await LetterTemplate.create({
+          name: 'Test Unreviewed Sample Letter',
+          code: `TEST_SAMPLE_${Date.now()}`,
+          category: 'promotion',
+          body: '<p>Sample</p>',
+          isSample: true,
+          isReviewed: false,
+          status: 'active',
+        });
+        tempSampleTplId = created._id;
+      }
+    });
+
+    afterAll(async () => {
+      if (tempSampleTplId) {
+        await LetterTemplate.deleteOne({ _id: tempSampleTplId });
+      }
+    });
+
     test('Should seed starter templates with isSample=true and isReviewed=false', async () => {
       await seedStarterTemplatesIfEmpty();
       const templates = await LetterTemplate.find({ isSample: true });
@@ -197,7 +222,9 @@ describe('LETTERS & DOCUMENTS MODULE TEST SUITE', () => {
     });
 
     test('Non-super-admin is blocked from generating letters using unreviewed sample templates', async () => {
-      const sampleTpl = await LetterTemplate.findOne({ isSample: true, isReviewed: false });
+      const sampleTpl = tempSampleTplId
+        ? await LetterTemplate.findById(tempSampleTplId)
+        : await LetterTemplate.findOne({ isSample: true, isReviewed: false });
       expect(sampleTpl).toBeTruthy();
 
       const req = {
@@ -220,7 +247,9 @@ describe('LETTERS & DOCUMENTS MODULE TEST SUITE', () => {
     });
 
     test('Super Admin or HR can review sample template and unlock official issuance', async () => {
-      const sampleTpl = await LetterTemplate.findOne({ isSample: true, isReviewed: false });
+      const sampleTpl = tempSampleTplId
+        ? await LetterTemplate.findById(tempSampleTplId)
+        : await LetterTemplate.findOne({ isSample: true, isReviewed: false });
       const req = {
         user: hrUser,
         params: { id: sampleTpl._id },

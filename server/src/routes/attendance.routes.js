@@ -69,7 +69,7 @@ router.get('/late-reasons', getLateReasons);
 router.put('/late-reasons/:key', requirePermission('attendance.lateReason.configure'), updateLateReason);
 
 // Manage logs (HR/Admin/Managers)
-router.get('/manage-logs', getManageLogs);
+router.get('/manage-logs', requirePermission(['attendance.manage', 'attendance.read', 'hrms.dashboard.view']), getManageLogs);
 router.post('/logs', requirePermission('attendance.manage'), addManualPunch);
 router.put('/logs/:id', requirePermission('attendance.manage'), updateManualPunch);
 router.delete('/logs/:id', requirePermission('attendance.manage'), deleteManualPunch);
@@ -79,7 +79,7 @@ router.get('/policy', getPolicy);
 router.put('/policy', requirePermission('system.manage'), updatePolicy);
 
 // Rule Book Policy Confirmation Checklist (Section 12 items)
-router.get('/policy/confirmations', getPolicyConfirmations);
+router.get('/policy/confirmations', requirePermission(['attendance.manage', 'system.manage', 'hr.access']), getPolicyConfirmations);
 router.post('/policy/confirmations/:key', requirePermission(['attendance.manage', 'system.manage', 'hr.access']), confirmPolicyItem);
 
 // Late Penalty Records & Actions
@@ -92,18 +92,18 @@ router.post('/critical-dates', requirePermission(['attendance.manage', 'hr.acces
 router.delete('/critical-dates/:id', requirePermission(['attendance.manage', 'hr.access']), deleteCriticalDate);
 
 // Unauthorized Absences
-router.get('/unauthorized-absences', getUnauthorizedAbsences);
+router.get('/unauthorized-absences', requirePermission(['attendance.manage', 'hr.access']), getUnauthorizedAbsences);
 router.post('/unauthorized-absences/:id/action', requirePermission(['attendance.manage', 'hr.access']), actOnUnauthorizedAbsence);
 
 // Go-Live Master Safety Switch & Previews
-router.get('/automation/status', getAutomationStatus);
-router.post('/automation/toggle', toggleAutomationSwitch);
-router.get('/automation/preview/monthly-accrual', previewMonthlyAccrual);
-router.get('/automation/preview/missing-clockout', previewMissingClockOut);
-router.get('/automation/preview/eod-not-pa', previewEodNotPa);
-router.get('/automation/preview/late-penalties', previewLatePenalties);
+router.get('/automation/status', requirePermission(['system.manage', 'attendance.manage', 'hr.access']), getAutomationStatus);
+router.post('/automation/toggle', requirePermission(['system.manage', 'attendance.manage']), toggleAutomationSwitch);
+router.get('/automation/preview/monthly-accrual', requirePermission(['system.manage', 'attendance.manage']), previewMonthlyAccrual);
+router.get('/automation/preview/missing-clockout', requirePermission(['system.manage', 'attendance.manage']), previewMissingClockOut);
+router.get('/automation/preview/eod-not-pa', requirePermission(['system.manage', 'attendance.manage']), previewEodNotPa);
+router.get('/automation/preview/late-penalties', requirePermission(['system.manage', 'attendance.manage']), previewLatePenalties);
 
 // Exporting
-router.get('/export', exportAttendance);
+router.get('/export', requirePermission(['attendance.read', 'report.export', 'hr.access']), exportAttendance);
 
 export default router;

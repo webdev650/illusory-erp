@@ -68,7 +68,7 @@ describe('EMPLOYEE MASTER & LIFECYCLE TESTS', () => {
   });
 
   afterAll(async () => {
-    await Employee.deleteMany({ isDemo: true });
+    await Employee.deleteMany({ employeeId: { $in: ['TEST-MSTR-MGR', 'TEST-MSTR-STF'] } });
     await User.deleteMany({ email: { $in: ['admin.mstr@test.com', 'staff.mstr@test.com'] } });
     await Department.deleteMany({ code: 'EMP_TEST' });
     await ApprovalRequest.deleteMany({ requestedBy: { $in: [mgrEmp?._id, staffEmp?._id] } });

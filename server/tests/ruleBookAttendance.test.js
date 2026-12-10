@@ -42,6 +42,7 @@ describe('OFFICIAL ATTENDANCE & LEAVE RULE BOOK TEST SUITE', () => {
   let testDept, testEmp1, testEmp2, testProbationer;
   let casualLeaveType, annualLeaveType, sickLeaveType, compOffLeaveType;
   let hrUser, employeeUser, superAdminUser;
+  let createdHoliId = null;
 
   const mockRes = () => {
     const res = {};
@@ -184,9 +185,26 @@ describe('OFFICIAL ATTENDANCE & LEAVE RULE BOOK TEST SUITE', () => {
       userRole: 'super_admin',
       employee: testEmp1,
     };
+
+    const existingHoli = await Holiday.findOne({
+      date: { $gte: new Date('2026-03-03T00:00:00.000Z'), $lte: new Date('2026-03-03T23:59:59.999Z') },
+    });
+    if (!existingHoli) {
+      const h = await Holiday.create({
+        name: 'Holi (Test)',
+        date: new Date('2026-03-03T00:00:00.000Z'),
+        type: 'festival',
+        year: 2026,
+        isDemo: true,
+      });
+      createdHoliId = h._id;
+    }
   });
 
   afterAll(async () => {
+    if (createdHoliId) {
+      await Holiday.deleteOne({ _id: createdHoliId });
+    }
     await Employee.deleteMany({ employeeId: /^RB-TEST-/ });
     await AttendanceLog.deleteMany({ date: /^2026-03-/ });
     await LatePenaltyRecord.deleteMany({ dateStr: /^2026-03-/ });

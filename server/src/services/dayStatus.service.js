@@ -267,6 +267,11 @@ export const resolveEmployeeShift = async (employeeId, dateStr) => {
     return { shift: specialAssignment.shift, type: 'special' };
   }
 
+  const deletedAssignment = assignments.find((a) => a.type === 'deleted');
+  if (deletedAssignment) {
+    return { shift: null, type: 'deleted' };
+  }
+
   const defaultAssignment = assignments.find((a) => a.type === 'default');
   if (defaultAssignment) {
     return { shift: defaultAssignment.shift, type: 'default' };
@@ -308,7 +313,7 @@ export const calculateDayStatus = async (employeeId, dateInput, options = {}) =>
     : toISTDateString(dateInput);
 
   const policy = options.policy || (await getCompanyPolicy());
-  const { shift } = await resolveEmployeeShift(employeeId, dateStr);
+  const { shift, type: shiftType } = await resolveEmployeeShift(employeeId, dateStr);
 
   const dayStartUTC = new Date(`${dateStr}T00:00:00.000Z`);
   const dayEndUTC = new Date(`${dateStr}T23:59:59.999Z`);
@@ -324,8 +329,8 @@ export const calculateDayStatus = async (employeeId, dateInput, options = {}) =>
     date: { $gte: dayStartUTC, $lte: dayEndUTC },
   });
 
-  // 2. Check Week Off
-  const isWeekOff = (policy.weekOffDays || [0]).includes(dayOfWeek);
+  // 2. Check Week Off (includes scheduled Day Off / deleted shift)
+  const isWeekOff = (policy.weekOffDays || [0]).includes(dayOfWeek) || shiftType === 'deleted';
 
   // 3. Check Leave Request
   const leave = await LeaveRequest.findOne({
@@ -419,9 +424,13 @@ export const calculateDayStatus = async (employeeId, dateInput, options = {}) =>
     const isLateExempt = !!(leave || holiday || isWeekOff || remote || hasApprovedExcuse);
 
     if (!isLateExempt && shift && shift.startTime) {
-      const [shH, shM] = (policy.lateAfterTime || shift.startTime || '10:00').split(':').map(Number);
+      const startTimeStr =
+        shiftType === 'special'
+          ? shift.startTime
+          : policy.lateAfterTime || shift.startTime || '10:00';
+      const [shH, shM] = startTimeStr.split(':').map(Number);
       const shiftStartMs = new Date(dayStartUTC).getTime() + (shH * 60 + shM - 330) * 60000;
-      const graceMs = (policy.graceMinutes || 0) * 60000;
+      const graceMs = shiftType === 'special' ? 0 : (policy.graceMinutes || 0) * 60000;
       const arrivalMs = firstIn.getTime();
 
       if (arrivalMs > shiftStartMs + graceMs) {

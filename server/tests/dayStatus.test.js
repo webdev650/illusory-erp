@@ -15,6 +15,7 @@ describe('DAY-STATUS ATTENDANCE ENGINE (Single Source of Truth)', () => {
   const dummyEmpId = new mongoose.Types.ObjectId();
   let defaultShift;
   let policy;
+  let createdHolidayId = null;
 
   beforeAll(async () => {
     if (mongoose.connection.readyState === 0) {
@@ -44,6 +45,20 @@ describe('DAY-STATUS ATTENDANCE ENGINE (Single Source of Truth)', () => {
         workingMinutes: 465,
         isDefault: true,
       });
+    }
+
+    const existingHoliday = await Holiday.findOne({
+      date: { $gte: new Date('2026-11-10T00:00:00.000Z'), $lte: new Date('2026-11-10T23:59:59.999Z') },
+    });
+    if (!existingHoliday) {
+      const h = await Holiday.create({
+        name: 'Diwali (Test)',
+        date: new Date('2026-11-10T00:00:00.000Z'),
+        type: 'festival',
+        year: 2026,
+        isDemo: true,
+      });
+      createdHolidayId = h._id;
     }
   });
 
@@ -158,7 +173,7 @@ describe('DAY-STATUS ATTENDANCE ENGINE (Single Source of Truth)', () => {
       expect(res.label).toBe('Week Off');
     });
 
-    it('should grant week-off Overtime when employee works on Sunday', async () => {
+    it('should record WORKED_WEEK_OFF_OR_HOLIDAY with 0 automatic OT on Sunday (Rule Book)', async () => {
       const sundayDate = '2026-11-08';
       await AttendanceLog.create({
         employee: dummyEmpId,
@@ -176,8 +191,8 @@ describe('DAY-STATUS ATTENDANCE ENGINE (Single Source of Truth)', () => {
       });
 
       const res = await calculateDayStatus(dummyEmpId, sundayDate, { policy });
-      expect(res.status).toBe('LOG_OK');
-      expect(res.overtimeMinutes).toBe(360); // 6 hours OT
+      expect(res.status).toBe('WORKED_WEEK_OFF_OR_HOLIDAY');
+      expect(res.overtimeMinutes).toBe(0); // Rule Book: no automatic Sunday OT
     });
   });
 
@@ -275,5 +290,11 @@ describe('DAY-STATUS ATTENDANCE ENGINE (Single Source of Truth)', () => {
       await ShiftAssignment.deleteMany({ shift: specialShift._id });
       await Shift.deleteOne({ _id: specialShift._id });
     });
+  });
+
+  afterAll(async () => {
+    if (createdHolidayId) {
+      await Holiday.deleteOne({ _id: createdHolidayId });
+    }
   });
 });

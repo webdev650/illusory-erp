@@ -198,13 +198,19 @@ export const resolveViewer = async (reqOrViewer) => {
     return { userId: null, employeeId: null, roleKey: 'outsider', permissions: [], isAuthenticated: false };
   }
 
+  let populatedRole = userObj.role?.key ? userObj.role : null;
+  if (!populatedRole && userObj.role && mongoose.Types.ObjectId.isValid(userObj.role)) {
+    const { Role } = await import('../models/Role.js');
+    populatedRole = await Role.findById(userObj.role).select('key permissions').lean();
+  }
+
   const roleKey =
     reqOrViewer.userRole ||
-    userObj.role?.key ||
+    populatedRole?.key ||
     (typeof userObj.role === 'string' ? userObj.role : null) ||
     'employee';
 
-  const permissions = reqOrViewer.permissions || userObj.role?.permissions || [];
+  const permissions = reqOrViewer.permissions || populatedRole?.permissions || [];
   const employeeId = toIdStr(userObj.employee);
   const userId = toIdStr(userObj._id || userObj.id);
 

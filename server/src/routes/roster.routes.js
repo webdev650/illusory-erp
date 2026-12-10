@@ -22,8 +22,8 @@ router.put('/shifts/:id', requirePermission('system.manage'), updateShift);
 router.delete('/shifts/:id', requirePermission('system.manage'), deleteShift);
 
 // Roster Matrix & Assignment
-router.get('/matrix', getRosterMatrix);
+router.get('/matrix', requirePermission(['attendance.read', 'attendance.manage', 'shift.manage']), getRosterMatrix);
 router.post('/assign', requirePermission('attendance.manage'), assignRoster);
-router.get('/history', getRosterHistory);
+router.get('/history', requirePermission(['attendance.read', 'attendance.manage', 'shift.manage']), getRosterHistory);
 
 export default router;

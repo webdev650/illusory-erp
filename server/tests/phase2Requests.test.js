@@ -518,9 +518,9 @@ describe('PHASE 2: ATTENDANCE REQUESTS & APPROVAL ENGINE TESTS', () => {
       expect(credit.usedMinutes).toBe(0);
       expect(credit.status).toBe('active');
 
-      // Verify expiration is ~60 days from workedDate
+      // Verify expiration is ~30 days from workedDate (Rule Book)
       const diffDays = Math.round((new Date(credit.expiresAt) - workedDate) / (1000 * 60 * 60 * 24));
-      expect(diffDays).toBe(60);
+      expect(diffDays).toBe(30);
     });
 
     test('Consumes comp-off credits FIFO (oldest earnedDate first)', async () => {

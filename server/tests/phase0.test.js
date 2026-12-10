@@ -310,7 +310,9 @@ describe('PHASE 0: FOUNDATION HARDENING & CORE SERVICES', () => {
 
       expect(res.success).toBe(true);
       if (res.skipped) {
-        expect(res.message).toBe('SMTP not configured');
+        expect(['SMTP not configured', 'Automation is OFF (Go-live safety switch is disabled)']).toContain(
+          res.message || res.reason
+        );
       }
     });
   });

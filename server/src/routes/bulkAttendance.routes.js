@@ -14,7 +14,7 @@ const router = Router();
 router.use(requireAuth);
 
 // All bulk attendance actions require attendance.manage permission or HR/Admin roles
-router.get('/timer-statuses', getTimerStatuses);
+router.get('/timer-statuses', requirePermission('attendance.manage'), getTimerStatuses);
 router.post('/preview', requirePermission('attendance.manage'), previewBulkPunch);
 router.post('/execute', requirePermission('attendance.manage'), executeBulkPunch);
 router.post('/undo/:bulkActionId', requirePermission('attendance.manage'), undoBulkAction);

@@ -471,6 +471,17 @@ export const exportAssets = async (req, res, next) => {
 
     const csvData = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
 
+    await logAudit({
+      req,
+      action: 'EXPORT',
+      entity: 'Asset',
+      entityId: null,
+      changes: {
+        filters: { canViewCost },
+        rowCount: rows.length,
+      },
+    });
+
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename="illusory_assets_register.csv"');
     return res.send(csvData);

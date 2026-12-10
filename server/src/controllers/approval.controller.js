@@ -986,6 +986,14 @@ export const exportApprovalsCsv = async (req, res, next) => {
 
     const csvContent = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
 
+    await logAudit({
+      req,
+      action: 'EXPORT',
+      entity: 'ApprovalRequest',
+      entityId: null,
+      changes: { filters: req.query || {}, rowCount: rows.length },
+    });
+
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename="approvals_export.csv"');
     return res.status(200).send(csvContent);

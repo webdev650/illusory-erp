@@ -244,6 +244,9 @@ export const ensureDemoTestEmployees = async () => {
         mustChangePassword: false,
         privacyNoticeAcceptedAt: new Date(),
       });
+    } else if (String(user.employee) !== String(emp._id)) {
+      user.employee = emp._id;
+      await user.save();
     }
     results.push({ employeeId: emp.employeeId, name: `${d.firstName} ${d.lastName}`, email: d.email });
   }

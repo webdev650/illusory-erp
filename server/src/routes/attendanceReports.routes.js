@@ -11,20 +11,22 @@ import {
   getMissingPunchesReport,
 } from '../controllers/attendanceReports.controller.js';
 import { requireAuth } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/rbac.js';
 
 const router = Router();
 
 router.use(requireAuth);
 
-// All reports scoped in controller: managers see team only, employees blocked (403), HR/Admin see all
-router.get('/monthly-register', getMonthlyRegisterReport);
-router.get('/late-arrivals', getLateArrivalsReport);
-router.get('/leave-balance', getLeaveBalanceReport);
-router.get('/regularization', getRegularizationReport);
-router.get('/remote-work', getRemoteWorkReport);
-router.get('/overtime', getOvertimeReport);
-router.get('/comp-off', getCompOffCreditsReport);
-router.get('/absentee', getAbsenteeReport);
-router.get('/missing-punches', getMissingPunchesReport);
+// All reports scoped in controller + explicit route-level permission
+const reportGuard = requirePermission(['attendance.read', 'report.view', 'hrms.dashboard.view']);
+router.get('/monthly-register', reportGuard, getMonthlyRegisterReport);
+router.get('/late-arrivals', reportGuard, getLateArrivalsReport);
+router.get('/leave-balance', reportGuard, getLeaveBalanceReport);
+router.get('/regularization', reportGuard, getRegularizationReport);
+router.get('/remote-work', reportGuard, getRemoteWorkReport);
+router.get('/overtime', reportGuard, getOvertimeReport);
+router.get('/comp-off', reportGuard, getCompOffCreditsReport);
+router.get('/absentee', reportGuard, getAbsenteeReport);
+router.get('/missing-punches', reportGuard, getMissingPunchesReport);
 
 export default router;

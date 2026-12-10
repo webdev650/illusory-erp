@@ -76,7 +76,7 @@ const handleLeaveCompletion = async (approval, finalStatus, actedByUser) => {
       const activeCredits = await CompOffCredit.find({
         employee: leave.employee,
         status: 'active',
-        expiresAt: { $gte: new Date() },
+        expiresAt: { $gte: leave.fromDate || new Date() },
       }).sort({ earnedDate: 1 });
 
       for (const credit of activeCredits) {

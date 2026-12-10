@@ -1049,6 +1049,16 @@ export const exportSettlementSheet = async (req, res, next) => {
     ]);
 
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    await logAudit({
+      req,
+      action: 'EXPORT',
+      entity: 'LeaveSettlement',
+      entityId: policyYear._id,
+      changes: {
+        filters: { policyYearId },
+        rowCount: rows.length,
+      },
+    });
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename=settlement-${policyYear.code}.csv`);
     return res.status(200).send(csv);
@@ -1098,6 +1108,16 @@ export const exportLeaveLedger = async (req, res, next) => {
     ]);
 
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    await logAudit({
+      req,
+      action: 'EXPORT',
+      entity: 'LeaveLedger',
+      entityId: null,
+      changes: {
+        filters: { policyYearId: policyYearId || null, employeeId: employeeId || null },
+        rowCount: rows.length,
+      },
+    });
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename=leave-ledger.csv`);
     return res.status(200).send(csv);

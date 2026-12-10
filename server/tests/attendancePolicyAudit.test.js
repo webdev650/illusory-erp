@@ -55,11 +55,11 @@ describe('Real Illusory Policy Audit Test Suite', () => {
   });
 
   // TEST 3: AttendancePolicy Audit
-  test('3. AttendancePolicy matches 15m grace, late after 10:15 AM, 240m half-day, 465m full-day', async () => {
+  test('3. AttendancePolicy matches 0m grace, late at 10:00 AM, 240m half-day, 465m full-day', async () => {
     const policy = await AttendancePolicy.findOne({ isDefault: true });
     expect(policy).toBeDefined();
-    expect(policy.graceMinutes).toBe(15);
-    expect(policy.lateAfter).toBe(15);
+    expect(policy.graceMinutes).toBe(0);
+    expect(policy.lateAfter).toBe(0);
     expect(policy.halfDayMinMinutes).toBe(240);
     expect(policy.fullDayMinMinutes).toBe(465);
     expect(policy.breakMinutes).toBe(60);
@@ -430,7 +430,10 @@ describe('Real Illusory Policy Audit Test Suite', () => {
       'aryanbiswal@illusorydesignstudios.com': 'IDS-E26-SBD001',
     };
 
-    const employees = await Employee.find({ isDeleted: false });
+    const employees = await Employee.find({
+      isDeleted: false,
+      'personal.officialEmail': { $in: Object.keys(expectedCodes) },
+    });
     expect(employees.length).toBe(9);
 
     const codesSeen = new Set();

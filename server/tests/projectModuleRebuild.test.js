@@ -18,6 +18,7 @@ import TestScenario from '../src/models/TestScenario.js';
 import ActiveTimer from '../src/models/ActiveTimer.js';
 import TimeEntry from '../src/models/TimeEntry.js';
 import { ApprovalRequest } from '../src/models/ApprovalRequest.js';
+import { AuditLog } from '../src/models/AuditLog.js';
 import { signToken } from '../src/utils/jwt.js';
 import { syncRolePermissionsCatalog } from '../src/services/supportUtilitiesSeed.service.js';
 import { ensureProjectModuleDefaults, ensureDemoProjectsAndTasks } from '../src/services/projectSeed.service.js';
@@ -351,5 +352,69 @@ describe('Project Module Rebuild Integration Suite', () => {
     const hrDash = await apiCall('/api/v1/projects/dashboard', { token: hrToken });
     assert.strictEqual(hrDash.status, 200);
     assert.strictEqual(hrDash.body.data.canViewBudget, false);
+  });
+
+  it('blocks employee editing/moving/deleting another task, blocks manager editing unmanaged project, and tests free mode', async () => {
+    // Free project task assigned to emp2
+    const freeTask = await Task.create({
+      title: 'Free mode task',
+      project: otherProjectId,
+      assignees: [emp2._id],
+      reporter: mgr2Emp._id,
+      status: 'active',
+    });
+    created.tasks.push(freeTask._id);
+
+    // emp1 cannot edit, move, or delete emp2's task
+    const moveOther = await apiCall(`/api/v1/tasks/${freeTask._id}/status`, {
+      method: 'PATCH',
+      token: emp1Token,
+      body: { status: 'done' },
+    });
+    assert.ok([403, 404].includes(moveOther.status));
+
+    const delOther = await apiCall(`/api/v1/tasks/${freeTask._id}`, {
+      method: 'DELETE',
+      token: emp1Token,
+    });
+    assert.strictEqual(delOther.status, 403);
+
+    // emp2 CAN move active -> done in free mode
+    const freeMove = await apiCall(`/api/v1/tasks/${freeTask._id}/status`, {
+      method: 'PATCH',
+      token: emp2Token,
+      body: { status: 'done' },
+    });
+    assert.strictEqual(freeMove.status, 200);
+
+    // mgr1 cannot edit otherProjectId managed by mgr2
+    const mgrEditOther = await apiCall(`/api/v1/projects/${otherProjectId}`, {
+      method: 'PUT',
+      token: mgrToken,
+      body: { name: 'Hijacked' },
+    });
+    assert.ok([403, 404].includes(mgrEditOther.status));
+  });
+
+  it('writes AuditLog on attendance and approval exports and blocks unauthorized route access', async () => {
+    // Employee blocked from route-level guarded endpoints
+    const empRep = await apiCall('/api/v1/attendance/reports/monthly-register', { token: emp1Token });
+    assert.strictEqual(empRep.status, 403);
+    const empDash = await apiCall('/api/v1/hrms/dashboard/status-summary', { token: emp1Token });
+    assert.strictEqual(empDash.status, 403);
+
+    // Export approvals writes AuditLog
+    const expApp = await apiCall('/api/v1/approvals/export', { token: saToken });
+    assert.strictEqual(expApp.status, 200);
+    const appAudit = await AuditLog.findOne({ action: 'EXPORT', entity: 'ApprovalRequest' }).sort({ createdAt: -1 });
+    assert.ok(appAudit, 'Approval export must write AuditLog');
+
+    // Export attendance writes AuditLog
+    const expAtt = await apiCall(`/api/v1/attendance/export?employeeId=${emp1._id}&year=2026&month=11&format=csv`, {
+      token: saToken,
+    });
+    assert.strictEqual(expAtt.status, 200);
+    const attAudit = await AuditLog.findOne({ action: 'EXPORT', entity: 'Attendance' }).sort({ createdAt: -1 });
+    assert.ok(attAudit, 'Attendance export must write AuditLog');
   });
 });
