@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -6,60 +6,75 @@ import { Login } from './pages/Login';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { ResetPassword } from './pages/ResetPassword';
 import { ChangePassword } from './pages/ChangePassword';
-import { Home } from './pages/Home';
-import { HRMS } from './pages/HRMS';
-import { HRMSDashboard } from './pages/HRMSDashboard';
-import { Warnings } from './pages/Warnings';
-import { Performance } from './pages/Performance';
-import { LettersAndDocuments } from './pages/LettersAndDocuments';
-import { VerifyDocument } from './pages/VerifyDocument';
-import { ModuleComingSoon } from './pages/ModuleComingSoon';
-import { EmployeeDetail } from './pages/EmployeeDetail';
-import { HRDashboard } from './pages/HRDashboard';
-import { Approvals } from './pages/Approvals';
-import { MyProfile } from './pages/MyProfile';
-import { Configurations } from './pages/Configurations';
-import { LiveActivityBoard } from './pages/LiveActivityBoard';
-import { Support } from './pages/Support';
-import { Utilities } from './pages/Utilities';
-import { Meetings } from './pages/Meetings';
-import { Notifications } from './pages/Notifications';
-import { AccountSetup } from './pages/AccountSetup';
-import { ComingSoon } from './pages/ComingSoon';
-import { Clients } from './pages/Clients';
-import { Projects } from './pages/Projects';
-import { ProjectDashboard } from './pages/ProjectDashboard';
-import { Issues } from './pages/Issues';
-import { ProjectReleases } from './pages/ProjectReleases';
-import { ProjectConfig } from './pages/ProjectConfig';
-import { ProjectDetail } from './pages/ProjectDetail';
-import { Tasks } from './pages/Tasks';
-import { ActivityTracker } from './pages/ActivityTracker';
-import { Assets } from './pages/Assets';
-import { AssetDetail } from './pages/AssetDetail';
-import ImportEmployees from './pages/ImportEmployees';
-import AttendanceCalendar from './pages/attendance/AttendanceCalendar';
-import ManageLogs from './pages/attendance/ManageLogs';
-import LogRegularization from './pages/attendance/LogRegularization';
-import ApplyLeave from './pages/attendance/ApplyLeave';
-import ApplyRemoteWork from './pages/attendance/ApplyRemoteWork';
-import ApplyPartialDay from './pages/attendance/ApplyPartialDay';
-import ApplyCompOff from './pages/attendance/ApplyCompOff';
-import ManageBulkPunch from './pages/attendance/ManageBulkPunch';
-import ShiftRoster from './pages/attendance/ShiftRoster';
-import LeaveBalanceSettlement from './pages/attendance/LeaveBalanceSettlement';
-import CutoverReadiness from './pages/attendance/CutoverReadiness';
-import AttendanceReports from './pages/attendance/AttendanceReports';
-import PolicyConfirmation from './pages/attendance/PolicyConfirmation';
 import NotFound from './pages/NotFound';
 import LegalPage from './pages/LegalPage';
 import OfflineBanner from './components/OfflineBanner';
+
+const lazyNamed = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] || m.default })));
+
+const Home = lazyNamed(() => import('./pages/Home'), 'Home');
+const HRMS = lazyNamed(() => import('./pages/HRMS'), 'HRMS');
+const HRMSDashboard = lazyNamed(() => import('./pages/HRMSDashboard'), 'HRMSDashboard');
+const Warnings = lazyNamed(() => import('./pages/Warnings'), 'Warnings');
+const Performance = lazyNamed(() => import('./pages/Performance'), 'Performance');
+const LettersAndDocuments = lazyNamed(() => import('./pages/LettersAndDocuments'), 'LettersAndDocuments');
+const VerifyDocument = lazyNamed(() => import('./pages/VerifyDocument'), 'VerifyDocument');
+const ModuleComingSoon = lazyNamed(() => import('./pages/ModuleComingSoon'), 'ModuleComingSoon');
+const EmployeeDetail = lazyNamed(() => import('./pages/EmployeeDetail'), 'EmployeeDetail');
+const HRDashboard = lazyNamed(() => import('./pages/HRDashboard'), 'HRDashboard');
+const Approvals = lazyNamed(() => import('./pages/Approvals'), 'Approvals');
+const MyProfile = lazyNamed(() => import('./pages/MyProfile'), 'MyProfile');
+const Configurations = lazyNamed(() => import('./pages/Configurations'), 'Configurations');
+const LiveActivityBoard = lazyNamed(() => import('./pages/LiveActivityBoard'), 'LiveActivityBoard');
+const Support = lazyNamed(() => import('./pages/Support'), 'Support');
+const Utilities = lazyNamed(() => import('./pages/Utilities'), 'Utilities');
+const Meetings = lazyNamed(() => import('./pages/Meetings'), 'Meetings');
+const Notifications = lazyNamed(() => import('./pages/Notifications'), 'Notifications');
+const AccountSetup = lazyNamed(() => import('./pages/AccountSetup'), 'AccountSetup');
+const ComingSoon = lazyNamed(() => import('./pages/ComingSoon'), 'ComingSoon');
+const Clients = lazyNamed(() => import('./pages/Clients'), 'Clients');
+const Projects = lazyNamed(() => import('./pages/Projects'), 'Projects');
+const ProjectDashboard = lazyNamed(() => import('./pages/ProjectDashboard'), 'ProjectDashboard');
+const Issues = lazyNamed(() => import('./pages/Issues'), 'Issues');
+const ProjectReleases = lazyNamed(() => import('./pages/ProjectReleases'), 'ProjectReleases');
+const ProjectConfig = lazyNamed(() => import('./pages/ProjectConfig'), 'ProjectConfig');
+const ProjectDetail = lazyNamed(() => import('./pages/ProjectDetail'), 'ProjectDetail');
+const Tasks = lazyNamed(() => import('./pages/Tasks'), 'Tasks');
+const ActivityTracker = lazyNamed(() => import('./pages/ActivityTracker'), 'ActivityTracker');
+const Assets = lazyNamed(() => import('./pages/Assets'), 'Assets');
+const AssetDetail = lazyNamed(() => import('./pages/AssetDetail'), 'AssetDetail');
+const ImportEmployees = lazy(() => import('./pages/ImportEmployees'));
+const AttendanceCalendar = lazy(() => import('./pages/attendance/AttendanceCalendar'));
+const ManageLogs = lazy(() => import('./pages/attendance/ManageLogs'));
+const LogRegularization = lazy(() => import('./pages/attendance/LogRegularization'));
+const ApplyLeave = lazy(() => import('./pages/attendance/ApplyLeave'));
+const ApplyRemoteWork = lazy(() => import('./pages/attendance/ApplyRemoteWork'));
+const ApplyPartialDay = lazy(() => import('./pages/attendance/ApplyPartialDay'));
+const ApplyCompOff = lazy(() => import('./pages/attendance/ApplyCompOff'));
+const ManageBulkPunch = lazy(() => import('./pages/attendance/ManageBulkPunch'));
+const ShiftRoster = lazy(() => import('./pages/attendance/ShiftRoster'));
+const LeaveBalanceSettlement = lazy(() => import('./pages/attendance/LeaveBalanceSettlement'));
+const CutoverReadiness = lazy(() => import('./pages/attendance/CutoverReadiness'));
+const AttendanceReports = lazy(() => import('./pages/attendance/AttendanceReports'));
+const PolicyConfirmation = lazy(() => import('./pages/attendance/PolicyConfirmation'));
+
+const RouteSkeleton = () => (
+  <div className="p-6 space-y-4 animate-pulse" aria-busy="true" aria-label="Loading page">
+    <div className="h-7 w-48 rounded-lg bg-slate-200 dark:bg-slate-800" />
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="h-28 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+      <div className="h-28 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+      <div className="h-28 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+    </div>
+  </div>
+);
 
 export const App = () => {
   return (
     <>
       <OfflineBanner />
-      <Routes>
+      <Suspense fallback={<RouteSkeleton />}>
+        <Routes>
       {/* Public routes */}
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -469,7 +484,8 @@ export const App = () => {
 
       {/* 404 Not Found */}
       <Route path="*" element={<NotFound />} />
-      </Routes>
+        </Routes>
+      </Suspense>
     </>
   );
 };
