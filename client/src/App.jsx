@@ -57,6 +57,7 @@ const LeaveBalanceSettlement = lazy(() => import('./pages/attendance/LeaveBalanc
 const CutoverReadiness = lazy(() => import('./pages/attendance/CutoverReadiness'));
 const AttendanceReports = lazy(() => import('./pages/attendance/AttendanceReports'));
 const PolicyConfirmation = lazy(() => import('./pages/attendance/PolicyConfirmation'));
+const Payroll = lazyNamed(() => import('./pages/Payroll'), 'Payroll');
 
 const RouteSkeleton = () => (
   <div className="p-6 space-y-4 animate-pulse" aria-busy="true" aria-label="Loading page">
@@ -474,6 +475,8 @@ export const App = () => {
         <Route path="support" element={<Support />} />
         <Route path="utilities" element={<Utilities />} />
         <Route path="utilities/*" element={<Utilities />} />
+        <Route path="payroll" element={<Payroll />} />
+        <Route path="hrms/payroll" element={<Payroll />} />
         <Route path="meetings" element={<Meetings />} />
         <Route path="modules/meetings" element={<Meetings />} />
         <Route path="notifications" element={<Notifications />} />
