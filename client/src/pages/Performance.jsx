@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { PageHeader, Card, Button } from '../components/ui';
+import { useToast } from '../context/ToastContext';
 import {
   TrendingUp,
   Target,
@@ -35,6 +36,7 @@ import {
 
 export const Performance = () => {
   const { user, role, hasPermission } = useAuth();
+  const { toast } = useToast();
   const isSuperAdmin = role === 'super_admin';
   const isHR = role === 'hr' || isSuperAdmin;
   const isManager = ['project_manager', 'manager'].includes(role) || isHR;
@@ -164,7 +166,7 @@ export const Performance = () => {
       const res = await api.get('/performance/cycles');
       setCycles(res.data.data || []);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to create review cycle');
+      toast.error(err.response?.data?.message || 'Failed to create review cycle');
     }
   };
 
@@ -175,9 +177,9 @@ export const Performance = () => {
       await api.post(`/performance/cycles/${cycleId}/start`);
       const res = await api.get('/performance/cycles');
       setCycles(res.data.data || []);
-      alert('Review cycle started successfully');
+      toast.success('Review cycle started successfully');
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to start cycle');
+      toast.error(err.response?.data?.message || 'Failed to start cycle');
     }
   };
 
@@ -190,9 +192,9 @@ export const Performance = () => {
       setNewGoal({ title: '', description: '', type: 'individual', dueDate: '', keyResults: [{ title: '', startValue: 0, targetValue: 100, unit: '%' }] });
       const res = await api.get('/performance/goals');
       setGoals(res.data.data || []);
-      alert('Goal submitted successfully');
+      toast.success('Goal submitted successfully');
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to create goal');
+      toast.error(err.response?.data?.message || 'Failed to create goal');
     }
   };
 
@@ -201,9 +203,9 @@ export const Performance = () => {
     if (!window.confirm('Create a DRAFT Performance Improvement Plan (PIP) in Warnings & PIP? Nothing starts automatically.')) return;
     try {
       const res = await api.post(`/performance/reviews/${reviewId}/recommend-pip`);
-      alert(`Draft PIP created successfully for employee (ID: ${res.data.data._id}). HR can review in Warnings & PIP.`);
+      toast.success(`Draft PIP created successfully for employee (ID: ${res.data.data._id}). HR can review in Warnings & PIP.`);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to recommend draft PIP');
+      toast.error(err.response?.data?.message || 'Failed to recommend draft PIP');
     }
   };
 
@@ -217,9 +219,9 @@ export const Performance = () => {
       setCalibrationForm({ calibratedRating: 3, reason: '' });
       const res = await api.get('/performance/reviews');
       setReviews(res.data.data || []);
-      alert('Evaluation rating calibrated and logged successfully');
+      toast.success('Evaluation rating calibrated and logged successfully');
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to calibrate rating');
+      toast.error(err.response?.data?.message || 'Failed to calibrate rating');
     }
   };
 
@@ -234,9 +236,9 @@ export const Performance = () => {
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();
-      alert(`Export successful with watermark: "${res.data.data.watermark}"`);
+      toast.success(`Export successful with watermark: "${res.data.data.watermark}"`);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to export performance data');
+      toast.error(err.response?.data?.message || 'Failed to export performance data');
     }
   };
 
@@ -486,11 +488,11 @@ export const Performance = () => {
                               comments,
                               isDisputed: !isDisputed,
                             });
-                            alert('Acknowledgement recorded successfully');
+                            toast.success('Acknowledgement recorded successfully');
                             const res = await api.get('/me/performance');
                             setMyPerformance(res.data.data);
                           } catch (e) {
-                            alert(e.response?.data?.message || 'Failed to acknowledge');
+                            toast.error(e.response?.data?.message || 'Failed to acknowledge');
                           }
                         }}
                         className="bg-brand-600 hover:bg-brand-700 text-white"

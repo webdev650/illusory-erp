@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import {
   User,
   Building,
@@ -29,6 +30,7 @@ import {
 
 export const EmployeeDetail = () => {
   const { id } = useParams();
+  const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { hasPermission, role, isViewAs, startViewAs } = useAuth();
@@ -91,7 +93,7 @@ export const EmployeeDetail = () => {
         setTimeout(() => setMsg(null), 3000);
       }
     } catch (err) {
-      alert(err.message || 'Failed to update protection setting');
+      toast.error(err.message || 'Failed to update protection setting');
     } finally {
       setTogglingProtection(false);
     }
@@ -111,7 +113,7 @@ export const EmployeeDetail = () => {
       });
       navigate('/');
     } catch (err) {
-      alert(err.message || 'Could not start View-As session');
+      toast.error(err.message || 'Could not start View-As session');
     }
   };
 
@@ -126,7 +128,7 @@ export const EmployeeDetail = () => {
       setSelectedManagerId(employee?.employment?.reportingManager?._id || '');
       setManagerModalOpen(true);
     } catch (err) {
-      alert('Failed to load employee list');
+      toast.error('Failed to load employee list');
     }
   };
 
@@ -144,7 +146,7 @@ export const EmployeeDetail = () => {
         setTimeout(() => setMsg(null), 3000);
       }
     } catch (err) {
-      alert(err.message || 'Failed to update reporting manager');
+      toast.error(err.message || 'Failed to update reporting manager');
     } finally {
       setSavingManager(false);
     }
@@ -171,7 +173,7 @@ export const EmployeeDetail = () => {
         setNewStatus(res.data.status);
       }
     } catch (err) {
-      alert(err.message || 'Error fetching employee profile');
+      toast.error(err.message || 'Error fetching employee profile');
       navigate('/hrms');
     } finally {
       setLoading(false);
@@ -193,7 +195,7 @@ export const EmployeeDetail = () => {
         setClearanceData(res.data);
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update clearance item');
+      toast.error(err.response?.data?.message || 'Failed to update clearance item');
     }
   };
 
@@ -202,10 +204,10 @@ export const EmployeeDetail = () => {
       const res = await api.post(`/assets/clearance/${id}/complete`);
       if (res.success) {
         setClearanceData(res.data);
-        alert('Exit clearance successfully completed!');
+        toast.success('Exit clearance successfully completed!');
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Cannot complete exit clearance');
+      toast.error(err.response?.data?.message || 'Cannot complete exit clearance');
     }
   };
 
@@ -224,7 +226,7 @@ export const EmployeeDetail = () => {
         setTimeout(() => setMsg(null), 3500);
       }
     } catch (err) {
-      alert(err.response?.data?.message || err.message || 'Failed to update status');
+      toast.error(err.response?.data?.message || err.message || 'Failed to update status');
     }
   };
 
@@ -249,7 +251,7 @@ export const EmployeeDetail = () => {
         setTimeout(() => setMsg(null), 3000);
       }
     } catch (err) {
-      alert(err.message || 'Photo upload failed');
+      toast.error(err.message || 'Photo upload failed');
     } finally {
       setUploadingPhoto(false);
     }
@@ -284,7 +286,7 @@ export const EmployeeDetail = () => {
         nameInput.value = '';
       }
     } catch (err) {
-      alert(err.message || 'Document upload failed');
+      toast.error(err.message || 'Document upload failed');
     } finally {
       setUploadingDoc(false);
     }
@@ -768,7 +770,7 @@ export const EmployeeDetail = () => {
                       const reason = prompt('Mandatory justification reason to unmask Aadhaar:');
                       if (!reason) return;
                       const res = await api.post(`/employees/${id}/reveal`, { field: 'aadhaar', reason });
-                      if (res.success) alert(`Unmasked Aadhaar: ${res.data.value}`);
+                      if (res.success) toast.info(`Unmasked Aadhaar: ${res.data.value}`);
                     }}
                     className="mt-2 text-[10px] text-brand-600 hover:underline font-semibold"
                   >
@@ -787,7 +789,7 @@ export const EmployeeDetail = () => {
                       const reason = prompt('Mandatory justification reason to unmask PAN:');
                       if (!reason) return;
                       const res = await api.post(`/employees/${id}/reveal`, { field: 'pan', reason });
-                      if (res.success) alert(`Unmasked PAN: ${res.data.value}`);
+                      if (res.success) toast.info(`Unmasked PAN: ${res.data.value}`);
                     }}
                     className="mt-2 text-[10px] text-brand-600 hover:underline font-semibold"
                   >
