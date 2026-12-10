@@ -16,6 +16,7 @@ export default {
     'tests/employeeVerification.test.js',
     'tests/employeeProfileVerification.test.js',
     'tests/departmentDesignation.test.js',
+    'tests/payrollVerification.test.js',
   ],
   testTimeout: 30000,
 };
