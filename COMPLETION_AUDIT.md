@@ -165,3 +165,12 @@ Status Legend:
   3. `server/src/controllers/employee.controller.js` (`updateEmployee`): optimistic concurrency (`__v` mismatch -> `409 Conflict`).
   4. `server/src/controllers/employee.controller.js` (`updateEmployeeStatus`): visibility & Super-Admin protection (`404`), self-deactivation block (`403`), active direct-reports warning (`409`), and active `Session` revocation on deactivation.
   5. `server/src/routes/employee.routes.js` & `server/src/controllers/employee.controller.js` (`exportEmployees`): `GET /api/v1/employees/export` (`xlsx`/`csv`/`pdf`) with visibility filtering (excludes SA for HR), formula-injection neutralization, sensitive column gating + watermark, and `AuditLog` (`action: 'EXPORT'`).
+
+---
+
+## 8. Employee Profile (Employee Login) Verification & Minimal Fixes Log
+- **Automated Suites Added**: `server/tests/employeeProfileVerification.test.js` (`4/4` pass, `0` skipped) and `client/tests/employeeProfileVerification.spec.js` (`4/4` pass at `360` & `1440` dark/light).
+- **Minimal Fixes Applied**:
+  1. `server/src/controllers/employee.controller.js` (`updateMyProfile`): added server-side 10-digit phone and 6-digit PIN validation (`400` on invalid input).
+  2. `server/src/models/ApprovalRequest.js`: added `'profile_change'` to `type` enum so self-service official-field change requests succeed.
+  3. `server/src/controllers/employee.controller.js` (`submitProfileChangeRequest`): added duplicate pending field check (`409 Conflict`) and `{ field, newValue }` / `{ updates }` normalization.

@@ -52,6 +52,7 @@ const approvalRequestSchema = new mongoose.Schema(
         'goal',
         'meeting_room',
         'release',
+        'profile_change',
         'other',
       ],
       index: true,

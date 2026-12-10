@@ -144,11 +144,25 @@ export const updateMyProfile = async (req, res, next) => {
     }
 
     const allowedUpdates = {};
-    const { phone, personalEmail, currentAddress, permanentAddress, emergencyContacts } = req.body;
+    const phone = req.body.phone !== undefined ? req.body.phone : req.body.personal?.phone;
+    const personalEmail = req.body.personalEmail !== undefined ? req.body.personalEmail : req.body.personal?.personalEmail;
+    const { currentAddress, permanentAddress, emergencyContacts } = req.body;
 
-    if (phone !== undefined) allowedUpdates['personal.phone'] = phone;
+    if (phone !== undefined) {
+      const cleanedPhone = String(phone).trim();
+      if (!/^\d{10}$/.test(cleanedPhone)) {
+        return sendError(res, 'Phone number must be exactly 10 digits.', 400);
+      }
+      allowedUpdates['personal.phone'] = cleanedPhone;
+    }
     if (personalEmail !== undefined) allowedUpdates['personal.personalEmail'] = personalEmail;
-    if (currentAddress !== undefined) allowedUpdates['personal.currentAddress'] = currentAddress;
+    if (currentAddress !== undefined) {
+      const pin = currentAddress?.pinCode ?? currentAddress?.pincode ?? currentAddress?.pin;
+      if (pin !== undefined && pin !== '' && !/^\d{6}$/.test(String(pin).trim())) {
+        return sendError(res, 'PIN code must be exactly 6 digits.', 400);
+      }
+      allowedUpdates['personal.currentAddress'] = currentAddress;
+    }
     if (permanentAddress !== undefined) allowedUpdates['personal.permanentAddress'] = permanentAddress;
     if (emergencyContacts !== undefined) allowedUpdates.emergencyContacts = emergencyContacts;
 
@@ -776,17 +790,37 @@ export const getDataQualityAudit = async (req, res, next) => {
 // POST /api/v1/employees/me/profile-change - Self-service profile change request
 export const submitProfileChangeRequest = async (req, res, next) => {
   try {
-    const { updates = {}, reason = '' } = req.body;
-    const empId = req.user.employee?._id;
+    const rawUpdates = req.body.updates || (req.body.field ? { [req.body.field]: req.body.newValue } : {});
+    const reason = req.body.reason || '';
+    const empId = req.user.employee?._id || req.user.employee;
     if (!empId) return sendError(res, 'No linked employee profile found', 400);
 
-    const approval = await mongoose.model('ApprovalRequest').create({
+    const requestedFields = Object.keys(rawUpdates);
+    if (requestedFields.length === 0) {
+      return sendError(res, 'At least one field update is required', 400);
+    }
+
+    const ApprovalModel = mongoose.model('ApprovalRequest');
+    const existingPending = await ApprovalModel.find({
+      type: 'profile_change',
+      requestedBy: empId,
+      status: 'pending',
+    })
+      .select('metadata')
+      .lean();
+    const pendingFields = new Set(existingPending.flatMap((p) => Object.keys(p.metadata?.updates || {})));
+    const dupField = requestedFields.find((f) => pendingFields.has(f));
+    if (dupField) {
+      return sendError(res, `A profile change request for "${dupField}" is already pending HR approval.`, 409);
+    }
+
+    const approval = await ApprovalModel.create({
       type: 'profile_change',
       referenceModel: 'Employee',
       referenceId: empId,
       requestedBy: empId,
-      title: `Profile Update Request: ${Object.keys(updates).join(', ')}`,
-      metadata: { updates, reason },
+      title: `Profile Update Request: ${requestedFields.join(', ')}`,
+      metadata: { updates: rawUpdates, reason },
       steps: [
         { order: 1, approverRole: 'hr', title: 'HR Administration Review', status: 'pending' },
       ],
