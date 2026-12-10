@@ -38,10 +38,12 @@ const MONTH_NAMES = [
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export const AttendanceCalendar = () => {
-  const { user, role } = useAuth();
-  const isHRAdmin = role === 'super_admin' || role === 'hr';
+  const { user, role, hasPermission } = useAuth();
+  const isHRAdmin = role === 'super_admin' || role === 'admin' || role === 'hr';
+  const canViewTeamOrAll = isHRAdmin || role === 'project_manager' || hasPermission('attendance.read');
+  const canExport = isHRAdmin || hasPermission('attendance.read') || hasPermission('report.export');
 
-  const [currentDate, setCurrentDate] = useState(new Date('2026-11-01'));
+  const [currentDate, setCurrentDate] = useState(() => new Date());
   const [scope, setScope] = useState('self'); // 'self' | 'all'
   const [allEmployees, setAllEmployees] = useState([]);
   const [selectedEmpId, setSelectedEmpId] = useState('');
@@ -51,18 +53,35 @@ export const AttendanceCalendar = () => {
 
   const [loading, setLoading] = useState(true);
   const [calendarData, setCalendarData] = useState(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [toast, setToast] = useState('');
   const [activeDayDetail, setActiveDayDetail] = useState(null);
   const [exportLoading, setExportLoading] = useState(false);
 
-  // Load team/employees list for dropdown
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3500);
+  };
+
+  // Load team/employees list for dropdown (managers / HR / Super Admin only)
   useEffect(() => {
     const fetchEmployees = async () => {
+      if (!canViewTeamOrAll) {
+        setSelectedEmpId(user?.employee?._id || user?.employee || '');
+        return;
+      }
       try {
         const res = await api.get('/employees');
         if (res.success && res.data) {
           setAllEmployees(res.data);
-          if (!selectedEmpId && res.data.length > 0) {
-            setSelectedEmpId(user?.employee?._id || user?.employee || res.data[0]._id);
+          const selfId = user?.employee?._id || user?.employee;
+          if (!selectedEmpId) {
+            if (selfId) {
+              setSelectedEmpId(selfId);
+            } else if (res.data.length > 0) {
+              setSelectedEmpId(res.data[0]._id);
+              setScope('all');
+            }
           }
         }
       } catch (err) {
@@ -70,17 +89,21 @@ export const AttendanceCalendar = () => {
       }
     };
     fetchEmployees();
-  }, [user]);
+  }, [user, canViewTeamOrAll]);
 
   // Fetch Calendar Data
   const fetchCalendar = async () => {
     try {
       setLoading(true);
+      setErrorMsg('');
       const year = currentDate.getFullYear();
       const month = currentDate.getMonth() + 1;
       const empId = scope === 'self' ? (user?.employee?._id || user?.employee) : selectedEmpId;
 
-      if (!empId) return;
+      if (!empId) {
+        setCalendarData(null);
+        return;
+      }
 
       const res = await api.get('/attendance/calendar', {
         params: {
@@ -95,7 +118,7 @@ export const AttendanceCalendar = () => {
         setCalendarData(res.data);
       }
     } catch (err) {
-      console.error('Error loading attendance calendar', err);
+      setErrorMsg(err?.response?.data?.message || 'Unable to load attendance calendar.');
     } finally {
       setLoading(false);
     }
@@ -144,7 +167,7 @@ export const AttendanceCalendar = () => {
       a.click();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      alert('Export failed. Please try again.');
+      showToast(err?.response?.data?.message || 'Export failed. Please try again.');
     } finally {
       setExportLoading(false);
     }
@@ -180,6 +203,19 @@ export const AttendanceCalendar = () => {
 
   return (
     <div className="space-y-6">
+      {toast && (
+        <div className="fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-brand-600 text-white text-xs font-semibold shadow-lg">
+          {toast}
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       <AutomationBanner />
       {/* 1. Header Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -193,38 +229,40 @@ export const AttendanceCalendar = () => {
 
         {/* Global Controls */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Self / All Toggle */}
-          <div className="p-1 bg-slate-100 dark:bg-slate-800 rounded-xl flex items-center border border-slate-200 dark:border-slate-700">
-            <button
-              onClick={() => setScope('self')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                scope === 'self'
-                  ? 'bg-white dark:bg-slate-700 text-brand-600 dark:text-white shadow-sm'
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>Self</span>
-            </button>
-            <button
-              onClick={() => setScope('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                scope === 'all'
-                  ? 'bg-white dark:bg-slate-700 text-brand-600 dark:text-white shadow-sm'
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>{isHRAdmin ? 'All Staff' : 'My Team'}</span>
-            </button>
-          </div>
+          {/* Self / All Toggle (Managers / HR / Super Admin only) */}
+          {canViewTeamOrAll && (
+            <div className="p-1 bg-slate-100 dark:bg-slate-800 rounded-xl flex items-center border border-slate-200 dark:border-slate-700">
+              <button
+                onClick={() => setScope('self')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                  scope === 'self'
+                    ? 'bg-white dark:bg-slate-700 text-brand-600 dark:text-white shadow-sm'
+                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>Self</span>
+              </button>
+              <button
+                onClick={() => setScope('all')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                  scope === 'all'
+                    ? 'bg-white dark:bg-slate-700 text-brand-600 dark:text-white shadow-sm'
+                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>{isHRAdmin ? 'All Staff' : 'My Team'}</span>
+              </button>
+            </div>
+          )}
 
           {/* Employee Picker when scope === 'all' */}
-          {scope === 'all' && (
+          {canViewTeamOrAll && scope === 'all' && (
             <select
               value={selectedEmpId}
               onChange={(e) => setSelectedEmpId(e.target.value)}
-              className="px-3 py-2 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="px-3 py-2 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500 max-w-full"
             >
               {allEmployees.map((emp) => (
                 <option key={emp._id} value={emp._id}>
@@ -261,24 +299,26 @@ export const AttendanceCalendar = () => {
           </div>
 
           {/* Export Action */}
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => handleExport('xlsx')}
-              disabled={exportLoading}
-              className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Excel</span>
-            </button>
-            <button
-              onClick={() => handleExport('csv')}
-              disabled={exportLoading}
-              className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>CSV</span>
-            </button>
-          </div>
+          {canExport && (
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => handleExport('xlsx')}
+                disabled={exportLoading}
+                className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Excel</span>
+              </button>
+              <button
+                onClick={() => handleExport('csv')}
+                disabled={exportLoading}
+                className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>CSV</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -450,8 +490,13 @@ export const AttendanceCalendar = () => {
             </div>
           ) : (
             /* TABULAR LIST VIEW */
-            <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-              <table className="w-full text-left text-xs">
+            <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-x-auto">
+              {filteredDays.length === 0 ? (
+                <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No attendance entries match the selected filter.
+                </div>
+              ) : (
+              <table className="w-full text-left text-xs min-w-[640px]">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 text-slate-400 uppercase font-bold text-[10px]">
                     <th className="py-3 px-4">Date</th>
@@ -478,9 +523,9 @@ export const AttendanceCalendar = () => {
                           {d.shift?.name || 'General Shift'}
                         </td>
                         <td className="py-3 px-4 font-mono text-[11px]">
-                          {inPunch ? new Date(inPunch.time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                          {inPunch ? new Date(inPunch.time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '--:--'}
                           {' → '}
-                          {outPunch ? new Date(outPunch.time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                          {outPunch ? new Date(outPunch.time).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '--:--'}
                         </td>
                         <td className="py-3 px-4 text-slate-500">
                           {d.breakMinutes > 0 ? `${d.breakMinutes}m` : '-'}
@@ -514,6 +559,7 @@ export const AttendanceCalendar = () => {
                   })}
                 </tbody>
               </table>
+              )}
             </div>
           )}
         </div>

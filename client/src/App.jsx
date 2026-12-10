@@ -126,7 +126,7 @@ export const App = () => {
         <Route
           path="hrms/attendance/calendar"
           element={
-            <ProtectedRoute requiredPermission="attendance.read">
+            <ProtectedRoute requiredPermission={['attendance.read', 'attendance.readSelf']}>
               <AttendanceCalendar />
             </ProtectedRoute>
           }
@@ -270,29 +270,33 @@ export const App = () => {
         <Route
           path="hrms/engage"
           element={
-            <ModuleComingSoon
-              title="Engage & Studio Culture"
-              description="Pulse surveys, peer recognition, studio shoutouts, and team culture tracking."
-              features={[
-                'Voluntary employee pulse surveys and sentiment analytics',
-                'Peer-to-peer appreciation badges and public shoutouts',
-                'Company townhall Q&A and cultural event voting',
-              ]}
-            />
+            <ProtectedRoute requiredPermission={['hrms.dashboard.view', 'hr.access', 'employee.readSelf']}>
+              <ModuleComingSoon
+                title="Engage & Studio Culture"
+                description="Pulse surveys, peer recognition, studio shoutouts, and team culture tracking."
+                features={[
+                  'Voluntary employee pulse surveys and sentiment analytics',
+                  'Peer-to-peer appreciation badges and public shoutouts',
+                  'Company townhall Q&A and cultural event voting',
+                ]}
+              />
+            </ProtectedRoute>
           }
         />
         <Route
           path="hrms/training"
           element={
-            <ModuleComingSoon
-              title="Training & Development"
-              description="Skill development matrices, course certifications, and progression roadmaps."
-              features={[
-                'Design, frontend, and engineering training curriculums',
-                'Certifications repository and automatic renewal alerts',
-                'Senior mentorship pairing and 1-on-1 development tracking',
-              ]}
-            />
+            <ProtectedRoute requiredPermission={['hrms.dashboard.view', 'hr.access', 'employee.readSelf']}>
+              <ModuleComingSoon
+                title="Training & Development"
+                description="Skill development matrices, course certifications, and progression roadmaps."
+                features={[
+                  'Design, frontend, and engineering training curriculums',
+                  'Certifications repository and automatic renewal alerts',
+                  'Senior mentorship pairing and 1-on-1 development tracking',
+                ]}
+              />
+            </ProtectedRoute>
           }
         />
         <Route
@@ -306,7 +310,14 @@ export const App = () => {
         <Route path="hrms/employees/:id" element={<EmployeeDetail />} />
 
         {/* Approvals Portal */}
-        <Route path="approvals" element={<Approvals />} />
+        <Route
+          path="approvals"
+          element={
+            <ProtectedRoute requiredPermission="approval.read">
+              <Approvals />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Projects Module (Live) */}
         <Route
