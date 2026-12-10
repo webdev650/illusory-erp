@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTimer } from '../context/TimerContext';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { Clock, Square, AlertTriangle, Play } from 'lucide-react';
 
 export const NavbarTimer = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const { hasPermission } = useAuth();
   const { isRunning, formattedElapsed, activeTimer, stopTimer, isForgotten, loading } = useTimer();
   const [stopping, setStopping] = useState(false);
@@ -21,7 +23,7 @@ export const NavbarTimer = () => {
       setStopping(true);
       await stopTimer();
     } catch (err) {
-      alert(err.message || 'Failed to stop timer');
+      toast.error(err.message || 'Failed to stop timer');
     } finally {
       setStopping(false);
     }

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { ConfirmDialog } from '../components/ui';
 import {
   User,
   Mail,
@@ -115,11 +117,11 @@ export const MyProfile = () => {
     }
   };
 
-  const handleLogoutAll = async () => {
-    if (!window.confirm('Are you sure you want to log out from all devices? You will need to sign in again.')) {
-      return;
-    }
-    await logoutAll();
+  const { toast } = useToast();
+  const [confirmLogoutAllOpen, setConfirmLogoutAllOpen] = useState(false);
+
+  const handleLogoutAll = () => {
+    setConfirmLogoutAllOpen(true);
   };
 
   const handleSaveSelf = async (e) => {
@@ -169,7 +171,7 @@ export const MyProfile = () => {
         setTimeout(() => setMsg(null), 3000);
       }
     } catch (error) {
-      alert(error.message || 'Photo upload failed');
+      toast.error(error.message || 'Photo upload failed');
     } finally {
       setUploadingPhoto(false);
     }
@@ -594,6 +596,18 @@ export const MyProfile = () => {
           </>
         ) : null}
       </div>
+      <ConfirmDialog
+        open={confirmLogoutAllOpen}
+        title="Log out from all devices?"
+        message="You will be signed out of every active session and will need to sign in again."
+        confirmLabel="Log Out All"
+        variant="danger"
+        onCancel={() => setConfirmLogoutAllOpen(false)}
+        onConfirm={async () => {
+          setConfirmLogoutAllOpen(false);
+          await logoutAll();
+        }}
+      />
     </div>
   );
 };

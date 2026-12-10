@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { Card, PageHeader, Button, Badge } from '../components/ui';
 import {
   Clock,
@@ -36,6 +37,9 @@ import {
 
 export const Approvals = () => {
   const { user, role, permissions = [] } = useAuth();
+  const { toast } = useToast();
+  const [bulkModal, setBulkModal] = useState(null);
+  const [bulkComment, setBulkComment] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const initialId = searchParams.get('id');
 
@@ -220,18 +224,25 @@ export const Approvals = () => {
         loadInbox();
       }
     } catch (err) {
-      alert(err.response?.data?.message || err.message || 'Action failed');
+      toast.error(err.response?.data?.message || err.message || 'Action failed');
     } finally {
       setActing(false);
     }
   };
 
   // Bulk actions
-  const handleBulkAction = async (action) => {
+  const handleBulkAction = (action) => {
     if (selectedIds.length === 0) return;
-    const comment = prompt(`Enter comments for bulk ${action}:`);
-    if (action === 'reject' && (!comment || !comment.trim())) {
-      alert('A comment is mandatory when rejecting requests.');
+    setBulkComment('');
+    setBulkModal({ action });
+  };
+
+  const submitBulkAction = async (e) => {
+    e.preventDefault();
+    if (!bulkModal) return;
+    const { action } = bulkModal;
+    if (action === 'reject' && !bulkComment.trim()) {
+      toast.warning('A comment is mandatory when rejecting requests.');
       return;
     }
 
@@ -240,16 +251,17 @@ export const Approvals = () => {
       const res = await api.post('/approvals/bulk', {
         action,
         ids: selectedIds,
-        comment: comment || '',
+        comment: bulkComment || '',
       });
       if (res.success) {
-        alert(res.message);
+        toast.success(res.message);
         setSelectedIds([]);
+        setBulkModal(null);
         loadCounts();
         loadInbox();
       }
     } catch (err) {
-      alert(err.response?.data?.message || err.message || 'Bulk action failed');
+      toast.error(err.response?.data?.message || err.message || 'Bulk action failed');
     } finally {
       setLoading(false);
     }
@@ -905,6 +917,26 @@ export const Approvals = () => {
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {bulkModal && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <form onSubmit={submitBulkAction} className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white capitalize">
+              Bulk {bulkModal.action} ({selectedIds.length})
+            </h3>
+            <textarea
+              rows={3}
+              value={bulkComment}
+              onChange={(e) => setBulkComment(e.target.value)}
+              placeholder={`Enter comments for bulk ${bulkModal.action}...`}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-white"
+            />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setBulkModal(null)}>Cancel</Button>
+              <Button type="submit" disabled={loading}>{loading ? 'Processing...' : 'Confirm'}</Button>
+            </div>
+          </form>
         </div>
       )}
     </div>

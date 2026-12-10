@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { useTimer } from '../context/TimerContext';
+import { useToast } from '../context/ToastContext';
 import {
   X,
   Clock,
@@ -28,6 +29,7 @@ import {
 
 export const TaskModal = ({ taskId, onClose, onTaskUpdated, allEmployees = [] }) => {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const { user, hasPermission } = useAuth();
   const { activeTimer, isRunning, startTimer, stopTimer } = useTimer();
   const [task, setTask] = useState(null);
@@ -75,7 +77,7 @@ export const TaskModal = ({ taskId, onClose, onTaskUpdated, allEmployees = [] })
         fetchTaskDetails();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update status');
+      toast.error(err.response?.data?.message || 'Failed to update status');
     }
   };
 
@@ -87,7 +89,7 @@ export const TaskModal = ({ taskId, onClose, onTaskUpdated, allEmployees = [] })
         if (onTaskUpdated) onTaskUpdated();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update priority');
+      toast.error(err.response?.data?.message || 'Failed to update priority');
     }
   };
 
@@ -126,7 +128,7 @@ export const TaskModal = ({ taskId, onClose, onTaskUpdated, allEmployees = [] })
         });
       }
     } catch (err) {
-      alert(err.message || 'Timer action failed');
+      toast.error(err.message || 'Timer action failed');
     } finally {
       setTimerLoading(false);
     }
@@ -145,7 +147,7 @@ export const TaskModal = ({ taskId, onClose, onTaskUpdated, allEmployees = [] })
         if (onTaskUpdated) onTaskUpdated();
       }
     } catch (err) {
-      alert('Failed to add checklist item');
+      toast.error('Failed to add checklist item');
     }
   };
 
@@ -179,7 +181,7 @@ export const TaskModal = ({ taskId, onClose, onTaskUpdated, allEmployees = [] })
         fetchTaskDetails();
       }
     } catch (err) {
-      alert('Failed to submit comment');
+      toast.error('Failed to submit comment');
     } finally {
       setIsSubmittingComment(false);
     }
@@ -205,7 +207,7 @@ export const TaskModal = ({ taskId, onClose, onTaskUpdated, allEmployees = [] })
         fetchTaskDetails();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'File upload failed');
+      toast.error(err.response?.data?.message || 'File upload failed');
     } finally {
       setUploadingAttachment(false);
     }

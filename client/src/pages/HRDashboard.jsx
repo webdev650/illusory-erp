@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { PageHeader, Button } from '../components/ui';
 import AutomationBanner from '../components/attendance/AutomationBanner';
 import { AttendanceTrendChart } from '../components/AttendanceTrendChart';
@@ -26,6 +27,7 @@ import {
 
 export const HRDashboard = () => {
   const { hasPermission, role } = useAuth();
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('overview');
 
   // Metrics
@@ -174,7 +176,7 @@ export const HRDashboard = () => {
         fetchDashboardMetrics();
       }
     } catch (err) {
-      alert(err.message || 'Action failed');
+      toast.error(err.message || 'Action failed');
     } finally {
       setActingApprovalId(null);
     }
@@ -192,7 +194,7 @@ export const HRDashboard = () => {
         fetchHolidays();
       }
     } catch (err) {
-      alert(err.message || 'Failed to add holiday');
+      toast.error(err.message || 'Failed to add holiday');
     }
   };
 
@@ -208,7 +210,7 @@ export const HRDashboard = () => {
         fetchAnnouncements();
       }
     } catch (err) {
-      alert(err.message || 'Failed to publish announcement');
+      toast.error(err.message || 'Failed to publish announcement');
     }
   };
 
@@ -230,7 +232,7 @@ export const HRDashboard = () => {
         fetchDashboardMetrics();
       }
     } catch (err) {
-      alert(err.message || 'Failed to update attendance');
+      toast.error(err.message || 'Failed to update attendance');
     }
   };
 

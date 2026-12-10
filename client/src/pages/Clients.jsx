@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
-import { PageHeader, Button, Badge } from '../components/ui';
+import { PageHeader, Button, Badge, ConfirmDialog } from '../components/ui';
+import { useToast } from '../context/ToastContext';
 import {
   Building2,
   Search,
@@ -23,6 +24,9 @@ import {
 
 export const Clients = () => {
   const { hasPermission } = useAuth();
+  const { toast } = useToast();
+  const [deleteClientTarget, setDeleteClientTarget] = useState(null);
+  const [deletingClient, setDeletingClient] = useState(false);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -143,24 +147,33 @@ export const Clients = () => {
         }
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Error saving client');
+      toast.error(err.response?.data?.message || 'Error saving client');
     } finally {
       setFormSubmitting(false);
     }
   };
 
-  const handleDeleteClient = async (client) => {
-    if (!window.confirm(`Are you sure you want to remove ${client.name}?`)) return;
+  const handleDeleteClient = (client) => {
+    setDeleteClientTarget(client);
+  };
+
+  const confirmDeleteClient = async () => {
+    if (!deleteClientTarget) return;
+    setDeletingClient(true);
     try {
-      const res = await api.delete(`/clients/${client._id}`);
+      const res = await api.delete(`/clients/${deleteClientTarget._id}`);
       if (res.success) {
-        if (selectedClient?._id === client._id) {
+        if (selectedClient?._id === deleteClientTarget._id) {
           setIsDetailOpen(false);
         }
+        toast.success(`${deleteClientTarget.name} removed`);
+        setDeleteClientTarget(null);
         fetchClients();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete client');
+      toast.error(err.response?.data?.message || 'Failed to delete client');
+    } finally {
+      setDeletingClient(false);
     }
   };
 
@@ -683,6 +696,16 @@ export const Clients = () => {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(deleteClientTarget)}
+        title="Remove client?"
+        message={`Are you sure you want to remove ${deleteClientTarget?.name || 'this client'}?`}
+        confirmLabel="Remove"
+        variant="danger"
+        loading={deletingClient}
+        onCancel={() => setDeleteClientTarget(null)}
+        onConfirm={confirmDeleteClient}
+      />
     </div>
   );
 };

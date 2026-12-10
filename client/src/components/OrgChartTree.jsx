@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/axios';
 import { Card, Button } from '../components/ui';
+import { useToast } from '../context/ToastContext';
 import {
   GitMerge,
   Search,
@@ -17,6 +18,7 @@ import { useNavigate } from 'react-router-dom';
 
 export const OrgChartTree = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [roots, setRoots] = useState([]);
   const [unassigned, setUnassigned] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -58,13 +60,13 @@ export const OrgChartTree = () => {
         managerId: selectedManagerId,
       });
       if (res.success) {
-        alert('Reporting manager assigned successfully!');
+        toast.success('Reporting manager assigned successfully!');
         setAssigningId(null);
         setSelectedManagerId('');
         loadOrgChart();
       }
     } catch (err) {
-      alert(err.response?.data?.message || err.message || 'Assignment failed');
+      toast.error(err.response?.data?.message || err.message || 'Assignment failed');
     }
   };
 

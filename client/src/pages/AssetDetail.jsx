@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import {
   Box,
   ChevronLeft,
@@ -34,6 +35,7 @@ export const AssetDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, hasPermission } = useAuth();
+  const { toast } = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -47,7 +49,7 @@ export const AssetDetail = () => {
           setData(res.data);
         }
       } catch (err) {
-        alert(err.response?.data?.message || 'Failed to load asset details');
+        toast.error(err.response?.data?.message || 'Failed to load asset details');
         navigate('/assets');
       } finally {
         setLoading(false);

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { PageHeader, Button } from '../components/ui';
+import { useToast } from '../context/ToastContext';
 import {
   Briefcase,
   Search,
@@ -41,6 +42,7 @@ const PRIORITY_BADGES = {
 
 export const Projects = () => {
   const { user, hasPermission } = useAuth();
+  const { toast } = useToast();
   const [projects, setProjects] = useState([]);
   const [summary, setSummary] = useState(null);
   const [clients, setClients] = useState([]);
@@ -203,7 +205,7 @@ export const Projects = () => {
         fetchProjects();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to create project');
+      toast.error(err.response?.data?.message || 'Failed to create project');
     } finally {
       setFormSubmitting(false);
     }
@@ -966,7 +968,7 @@ export const Projects = () => {
                       type="button"
                       onClick={() => {
                         if (!newProject.name || !newProject.client || !newProject.projectManager) {
-                          alert('Please fill all required project fields');
+                          toast.warning('Please fill all required project fields');
                           return;
                         }
                         setCurrentStep((prev) => prev + 1);

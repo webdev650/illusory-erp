@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { PageHeader, Card, Button } from '../components/ui';
 import {
   FileText,
@@ -25,6 +26,7 @@ import {
 
 export const LettersAndDocuments = () => {
   const { user, role, hasPermission } = useAuth();
+  const { toast } = useToast();
   const isSuperAdmin = role === 'super_admin';
   const isHR = role === 'hr' || isSuperAdmin;
 
@@ -119,12 +121,12 @@ export const LettersAndDocuments = () => {
         action: actionType, // 'draft', 'submit', 'issue'
       });
       if (res.success) {
-        alert(res.message);
+        toast.success(res.message);
         setWizardOpen(false);
         loadLetters();
       }
     } catch (err) {
-      alert(err.response?.data?.message || err.message || 'Generation failed');
+      toast.error(err.response?.data?.message || err.message || 'Generation failed');
     } finally {
       setGenerating(false);
     }
@@ -134,11 +136,11 @@ export const LettersAndDocuments = () => {
     try {
       const res = await api.post(`/letters/templates/${templateId}/review`);
       if (res.success) {
-        alert('Template successfully reviewed and unlocked for official company issuance!');
+        toast.success('Template successfully reviewed and unlocked for official company issuance!');
         loadTemplates();
       }
     } catch (err) {
-      alert(err.response?.data?.message || err.message || 'Review failed');
+      toast.error(err.response?.data?.message || err.message || 'Review failed');
     }
   };
 

@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
-import { PageHeader, Button } from '../components/ui';
+import { PageHeader, Button, ConfirmDialog } from '../components/ui';
+import { useToast } from '../context/ToastContext';
 import { OrgChartTree } from '../components/OrgChartTree';
 import {
   Users,
@@ -155,15 +156,26 @@ export const HRMS = () => {
     return () => clearTimeout(timer);
   }, [search, selectedDept, selectedStatus]);
 
-  const handleDelete = async (id, name) => {
-    if (!window.confirm(`Are you sure you want to soft-delete ${name}? Their login will also be deactivated.`)) {
-      return;
-    }
+  const { toast } = useToast();
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingEmp, setDeletingEmp] = useState(false);
+
+  const handleDelete = (id, name) => {
+    setDeleteTarget({ id, name });
+  };
+
+  const confirmDeleteEmployee = async () => {
+    if (!deleteTarget) return;
+    setDeletingEmp(true);
     try {
-      await api.delete(`/employees/${id}`);
+      await api.delete(`/employees/${deleteTarget.id}`);
+      toast.success(`${deleteTarget.name} soft-deleted`);
+      setDeleteTarget(null);
       fetchEmployees(pagination.page);
     } catch (err) {
-      alert(err.message || 'Failed to delete employee');
+      toast.error(err.message || 'Failed to delete employee');
+    } finally {
+      setDeletingEmp(false);
     }
   };
 
@@ -967,6 +979,16 @@ export const HRMS = () => {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Soft-delete employee?"
+        message={`Are you sure you want to soft-delete ${deleteTarget?.name || 'this employee'}? Their login will also be deactivated.`}
+        confirmLabel="Soft Delete"
+        variant="danger"
+        loading={deletingEmp}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteEmployee}
+      />
     </div>
   );
 };

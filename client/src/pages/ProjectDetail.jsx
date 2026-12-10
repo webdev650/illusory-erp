@@ -4,6 +4,8 @@ import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { KanbanBoard } from '../components/KanbanBoard';
 import { TaskModal } from '../components/TaskModal';
+import { ConfirmDialog } from '../components/ui';
+import { useToast } from '../context/ToastContext';
 import {
   Briefcase,
   Calendar,
@@ -28,6 +30,9 @@ import {
 
 export const ProjectDetail = () => {
   const { id } = useParams();
+  const { toast } = useToast();
+  const [removeMemberId, setRemoveMemberId] = useState(null);
+  const [removingMember, setRemovingMember] = useState(false);
   const { user, hasPermission } = useAuth();
   const [project, setProject] = useState(null);
   const [tasks, setTasks] = useState([]);
@@ -96,7 +101,7 @@ export const ProjectDetail = () => {
         setProject((prev) => ({ ...prev, status: newStatus }));
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update status');
+      toast.error(err.response?.data?.message || 'Failed to update status');
     }
   };
 
@@ -148,7 +153,7 @@ export const ProjectDetail = () => {
         fetchProjectData();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to create task');
+      toast.error(err.response?.data?.message || 'Failed to create task');
     } finally {
       setIsAddingTask(false);
     }
@@ -170,19 +175,28 @@ export const ProjectDetail = () => {
         fetchProjectData();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to add member');
+      toast.error(err.response?.data?.message || 'Failed to add member');
     }
   };
 
-  const handleRemoveMember = async (empId) => {
-    if (!window.confirm('Remove this member from the project?')) return;
+  const handleRemoveMember = (empId) => {
+    setRemoveMemberId(empId);
+  };
+
+  const confirmRemoveMember = async () => {
+    if (!removeMemberId) return;
+    setRemovingMember(true);
     try {
-      const res = await api.delete(`/projects/${project._id}/members/${empId}`);
+      const res = await api.delete(`/projects/${project._id}/members/${removeMemberId}`);
       if (res.success) {
+        toast.success('Member removed from project');
+        setRemoveMemberId(null);
         fetchProjectData();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to remove member');
+      toast.error(err.response?.data?.message || 'Failed to remove member');
+    } finally {
+      setRemovingMember(false);
     }
   };
 
@@ -202,7 +216,7 @@ export const ProjectDetail = () => {
         fetchProjectData();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to add milestone');
+      toast.error(err.response?.data?.message || 'Failed to add milestone');
     }
   };
 
@@ -236,7 +250,7 @@ export const ProjectDetail = () => {
         fetchProjectData();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Upload failed');
+      toast.error(err.response?.data?.message || 'Upload failed');
     }
   };
 
@@ -932,6 +946,16 @@ export const ProjectDetail = () => {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(removeMemberId)}
+        title="Remove project member?"
+        message="Remove this member from the project?"
+        confirmLabel="Remove"
+        variant="danger"
+        loading={removingMember}
+        onCancel={() => setRemoveMemberId(null)}
+        onConfirm={confirmRemoveMember}
+      />
     </div>
   );
 };

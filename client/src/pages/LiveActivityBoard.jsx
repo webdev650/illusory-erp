@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import {
   Activity,
   Clock,
@@ -18,6 +19,7 @@ import {
 
 export const LiveActivityBoard = () => {
   const { startViewAs } = useAuth();
+  const { toast } = useToast();
   const [board, setBoard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -66,7 +68,7 @@ export const LiveActivityBoard = () => {
       setViewAsPrompt(null);
       setViewAsReason('');
     } catch (err) {
-      alert(err.message || 'Failed to start View-As session');
+      toast.error(err.message || 'Failed to start View-As session');
     }
   };
 
