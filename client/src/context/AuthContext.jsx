@@ -7,6 +7,7 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [idleWarningSecondsLeft, setIdleWarningSecondsLeft] = useState(null);
 
   const fetchCurrentUser = async () => {
     try {
@@ -28,10 +29,10 @@ export const AuthProvider = ({ children }) => {
     fetchCurrentUser();
   }, []);
 
-  const login = async (email, password) => {
+  const login = async (email, password, keepMeSignedIn) => {
     try {
       setError(null);
-      const res = await api.post('/auth/login', { email, password });
+      const res = await api.post('/auth/login', { email, password, keepMeSignedIn });
       if (res.success && res.data?.user) {
         setUser(res.data.user);
         return res.data.user;
@@ -130,6 +131,42 @@ export const AuthProvider = ({ children }) => {
     return permissions.includes(key);
   };
 
+  useEffect(() => {
+    const idleMins = Number(user?.idleTimeoutMinutes || 0);
+    if (!user || idleMins <= 0) {
+      setIdleWarningSecondsLeft(null);
+      return;
+    }
+
+    const warnMins = Math.min(idleMins - 0.1, Number(user?.idleWarningMinutes || 2));
+    const totalMs = idleMins * 60 * 1000;
+    const warnAtMs = Math.max(0, (idleMins - warnMins) * 60 * 1000);
+    let lastActivity = Date.now();
+
+    const resetActivity = () => {
+      lastActivity = Date.now();
+      setIdleWarningSecondsLeft(null);
+    };
+
+    const events = ['mousemove', 'keydown', 'mousedown', 'touchstart', 'scroll'];
+    events.forEach((ev) => window.addEventListener(ev, resetActivity, { passive: true }));
+
+    const timer = setInterval(() => {
+      const elapsed = Date.now() - lastActivity;
+      if (elapsed >= totalMs) {
+        clearInterval(timer);
+        logout();
+      } else if (elapsed >= warnAtMs) {
+        setIdleWarningSecondsLeft(Math.max(1, Math.ceil((totalMs - elapsed) / 1000)));
+      }
+    }, 1000);
+
+    return () => {
+      clearInterval(timer);
+      events.forEach((ev) => window.removeEventListener(ev, resetActivity));
+    };
+  }, [user?.id, user?.idleTimeoutMinutes]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -154,6 +191,43 @@ export const AuthProvider = ({ children }) => {
       }}
     >
       {children}
+      {idleWarningSecondsLeft !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="idle-timeout-title"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-2xl space-y-3">
+            <h2 id="idle-timeout-title" className="text-base font-bold text-slate-900 dark:text-white">
+              Session Idle Warning
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              You have been inactive. For security, you will be signed out automatically in{' '}
+              <span className="font-mono font-bold text-rose-500">{idleWarningSecondsLeft}s</span>.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={logout}
+                className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium"
+              >
+                Sign Out
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIdleWarningSecondsLeft(null);
+                  fetchCurrentUser();
+                }}
+                className="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold"
+              >
+                Stay Signed In
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AuthContext.Provider>
   );
 };

@@ -37,15 +37,17 @@ export const hashToken = (token) => {
   return crypto.createHash('sha256').update(token).digest('hex');
 };
 
-const getCookieOptions = (maxAgeMs) => {
+const getCookieOptions = (maxAgeMs, { sessionOnly = false } = {}) => {
   const isProduction = process.env.NODE_ENV === 'production';
   const options = {
     httpOnly: true,
     secure: isProduction,
     sameSite: isProduction ? 'lax' : 'lax', // Use 'lax' for first-party / parent domain
-    maxAge: maxAgeMs,
     path: '/',
   };
+  if (!sessionOnly && maxAgeMs !== undefined) {
+    options.maxAge = maxAgeMs;
+  }
 
   // Support parent cookie domain across subdomains (e.g. mobile Safari)
   if (process.env.COOKIE_DOMAIN) {
@@ -55,15 +57,15 @@ const getCookieOptions = (maxAgeMs) => {
   return options;
 };
 
-export const setAuthCookies = (res, { accessToken, refreshToken, refreshExpiresAt }) => {
+export const setAuthCookies = (res, { accessToken, refreshToken, refreshExpiresAt, persistent = true }) => {
   // 15-minute access token cookie
-  res.cookie('token', accessToken, getCookieOptions(15 * 60 * 1000));
-  res.cookie('accessToken', accessToken, getCookieOptions(15 * 60 * 1000));
+  res.cookie('token', accessToken, getCookieOptions(15 * 60 * 1000, { sessionOnly: !persistent }));
+  res.cookie('accessToken', accessToken, getCookieOptions(15 * 60 * 1000, { sessionOnly: !persistent }));
 
-  // Sliding refresh token cookie
+  // Sliding refresh token cookie (persistent up to configured days, or session cookie when Keep Me Signed In is unchecked)
   if (refreshToken && refreshExpiresAt) {
     const maxAgeMs = Math.max(0, new Date(refreshExpiresAt).getTime() - Date.now());
-    res.cookie('refreshToken', refreshToken, getCookieOptions(maxAgeMs));
+    res.cookie('refreshToken', refreshToken, getCookieOptions(maxAgeMs, { sessionOnly: !persistent }));
   }
 };
 
