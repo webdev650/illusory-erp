@@ -26,18 +26,19 @@ const router = Router();
 router.use(requireAuth);
 
 // Analytics endpoints (Scoped inside controller + explicit route-level permission)
-router.get('/status-summary', requirePermission('hrms.dashboard.view'), getStatusSummary);
-router.get('/overview-stats', requirePermission('hrms.dashboard.view'), getOverviewStats);
-router.get('/strength', requirePermission('hrms.dashboard.view'), getStrength);
-router.get('/net-growth', requirePermission('hrms.dashboard.view'), getNetGrowth);
-router.get('/distribution', requirePermission('hrms.dashboard.view'), getDistribution);
-router.get('/leave-types', requirePermission('hrms.dashboard.view'), getLeaveTypes);
-router.get('/late-reasons', requirePermission('hrms.dashboard.view'), getLateReasons);
-router.get('/growth', requirePermission('hrms.dashboard.view'), getGrowth);
-router.get('/late-attendance', requirePermission('hrms.dashboard.view'), getLateAttendance);
-router.get('/late-today', requirePermission('hrms.dashboard.view'), getLateToday);
-router.get('/no-leave', requirePermission('hrms.dashboard.view'), getNoLeave);
-router.get('/mood-summary', requirePermission('hrms.dashboard.view'), getMoodSummary);
+const dashboardGuard = requirePermission(['hrms.dashboard.view', 'attendance.read', 'leave.approve', 'approval.viewTeam']);
+router.get('/status-summary', dashboardGuard, getStatusSummary);
+router.get('/overview-stats', dashboardGuard, getOverviewStats);
+router.get('/strength', dashboardGuard, getStrength);
+router.get('/net-growth', dashboardGuard, getNetGrowth);
+router.get('/distribution', dashboardGuard, getDistribution);
+router.get('/leave-types', dashboardGuard, getLeaveTypes);
+router.get('/late-reasons', dashboardGuard, getLateReasons);
+router.get('/growth', dashboardGuard, getGrowth);
+router.get('/late-attendance', dashboardGuard, getLateAttendance);
+router.get('/late-today', dashboardGuard, getLateToday);
+router.get('/no-leave', dashboardGuard, getNoLeave);
+router.get('/mood-summary', dashboardGuard, getMoodSummary);
 
 // Daily voluntary mood check-in (Any authenticated employee)
 router.post('/mood-checkin', recordMoodCheckin);

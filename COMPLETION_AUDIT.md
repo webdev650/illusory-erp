@@ -145,3 +145,12 @@ Status Legend:
 1. **Replace native `window.alert()` / `window.confirm()`** across `27` pages with a shared non-blocking Toast notification & Confirmation modal component.
 2. **Add `focus-visible:` keyboard focus rings** consistently across custom interactive cards and buttons.
 3. **Code-split large Vite bundle** (`1.9 MB` chunk warning) using `React.lazy` per module route.
+
+---
+
+## 6. Dashboard Verification & Minimal Fixes Log
+- **Automated Suites Added**: `server/tests/dashboardVerification.test.js` (`7/7` pass, `0` skipped) and `client/tests/dashboardVerification.spec.js` (`11/11` pass across `360`, `390`, `768`, `1440` dark/light).
+- **Minimal Fixes Applied**:
+  1. `server/src/routes/hrmsDashboard.routes.js`: added `approval.viewTeam`, `attendance.read`, `leave.approve` to `dashboardGuard` so Managers can access team-scoped dashboard metrics.
+  2. `server/src/controllers/hrmsDashboard.controller.js`: added `validateDateRange` (`400` when `from > to`) and cache bypass on `?refresh=true` / `NODE_ENV=test`.
+  3. `server/src/controllers/hrDashboard.controller.js`: avoided inventing `absent` counts while `automationEnabled` is `false` (or on week-offs/holidays), and scoped `pendingApprovals` to pending steps matching the viewer's role/employee & visibility rules.

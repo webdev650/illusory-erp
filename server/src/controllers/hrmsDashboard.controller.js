@@ -16,7 +16,10 @@ const getCacheKey = (endpoint, user, query) => {
   return `${endpoint}:${role}:${userId}:${qStr}`;
 };
 
-const withCache = async (key, fetcher) => {
+const withCache = async (key, fetcher, bypass = false) => {
+  if (bypass || process.env.NODE_ENV === 'test') {
+    return fetcher();
+  }
   const now = Date.now();
   const cached = dashboardCache.get(key);
   if (cached && now - cached.timestamp < CACHE_TTL_MS) {
@@ -25,6 +28,22 @@ const withCache = async (key, fetcher) => {
   const data = await fetcher();
   dashboardCache.set(key, { timestamp: now, data });
   return data;
+};
+
+const validateDateRange = (query = {}) => {
+  const startRaw = query.from || query.startDate;
+  const endRaw = query.to || query.endDate;
+  if (startRaw && endRaw) {
+    const start = new Date(startRaw);
+    const end = new Date(endRaw);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      return 'Invalid date range provided';
+    }
+    if (start > end) {
+      return 'Start date cannot be after end date';
+    }
+  }
+  return null;
 };
 
 export const invalidateDashboardCache = () => {
@@ -69,8 +88,10 @@ export const getStatusSummary = async (req, res, next) => {
     const { department, employeeType } = req.query;
     const cacheKey = getCacheKey('status-summary', req.user, req.query);
 
-    const data = await withCache(cacheKey, () =>
-      dashboardService.getStatusSummary({ teamEmployeeIds, department, employeeType })
+    const data = await withCache(
+      cacheKey,
+      () => dashboardService.getStatusSummary({ teamEmployeeIds, department, employeeType }),
+      req.query.refresh === 'true'
     );
     return sendSuccess(res, data, 'Status summary retrieved');
   } catch (err) {
@@ -85,8 +106,10 @@ export const getOverviewStats = async (req, res, next) => {
     const { department, employeeType } = req.query;
     const cacheKey = getCacheKey('overview-stats', req.user, req.query);
 
-    const data = await withCache(cacheKey, () =>
-      dashboardService.getOverviewStats({ teamEmployeeIds, department, employeeType })
+    const data = await withCache(
+      cacheKey,
+      () => dashboardService.getOverviewStats({ teamEmployeeIds, department, employeeType }),
+      req.query.refresh === 'true'
     );
     return sendSuccess(res, data, 'Overview stats retrieved');
   } catch (err) {
@@ -145,6 +168,8 @@ export const getDistribution = async (req, res, next) => {
 
 export const getLeaveTypes = async (req, res, next) => {
   try {
+    const rangeErr = validateDateRange(req.query);
+    if (rangeErr) return sendError(res, rangeErr, 400);
     const { teamEmployeeIds } = await resolveScope(req);
     const { from, to, department } = req.query;
     const cacheKey = getCacheKey('leave-types', req.user, req.query);
@@ -161,6 +186,8 @@ export const getLeaveTypes = async (req, res, next) => {
 
 export const getLateReasons = async (req, res, next) => {
   try {
+    const rangeErr = validateDateRange(req.query);
+    if (rangeErr) return sendError(res, rangeErr, 400);
     const { teamEmployeeIds } = await resolveScope(req);
     const { from, to, department } = req.query;
     const cacheKey = getCacheKey('late-reasons', req.user, req.query);
@@ -193,6 +220,8 @@ export const getGrowth = async (req, res, next) => {
 
 export const getLateAttendance = async (req, res, next) => {
   try {
+    const rangeErr = validateDateRange(req.query);
+    if (rangeErr) return sendError(res, rangeErr, 400);
     const { teamEmployeeIds } = await resolveScope(req);
     const { from, to, department } = req.query;
     const cacheKey = getCacheKey('late-attendance', req.user, req.query);
@@ -241,6 +270,8 @@ export const getNoLeave = async (req, res, next) => {
 
 export const getMoodSummary = async (req, res, next) => {
   try {
+    const rangeErr = validateDateRange(req.query);
+    if (rangeErr) return sendError(res, rangeErr, 400);
     const { isHRAdmin, teamEmployeeIds } = await resolveScope(req);
     const { from, to } = req.query;
     const cacheKey = getCacheKey('mood-summary', req.user, req.query);
