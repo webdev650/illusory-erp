@@ -1002,3 +1002,42 @@ export const exportEmployees = async (req, res, next) => {
   }
 };
 
+// POST /api/v1/employees/:id/anonymize - Super Admin PII anonymization (keeps aggregate counts)
+export const anonymizeEmployee = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const emp = await Employee.findById(id);
+    if (!emp) return sendError(res, 'Employee not found', 404);
+
+    emp.personal = {
+      firstName: 'Anonymized',
+      lastName: 'User',
+      phone: '0000000000',
+      officialEmail: `anonymized.${emp._id}@deleted.local`,
+      personalEmail: '',
+      dob: null,
+    };
+    emp.statutory = {};
+    emp.bankDetails = {};
+    emp.emergencyContacts = [];
+    emp.status = 'inactive';
+    emp.isDeleted = true;
+    await emp.save();
+
+    await User.updateOne({ employee: id }, { isActive: false, status: 'inactive' });
+    await Session.updateMany({ user: emp.user }, { isRevoked: true, revokedAt: new Date() });
+
+    await logAudit({
+      req,
+      action: 'ANONYMIZE_EMPLOYEE',
+      entity: 'Employee',
+      entityId: id,
+      changes: { reason: req.body?.reason || 'Data retention / privacy request' },
+    });
+
+    return sendSuccess(res, { id: emp._id, anonymized: true }, 'Employee PII anonymized successfully');
+  } catch (err) {
+    next(err);
+  }
+};
+

@@ -19,6 +19,7 @@ import {
   revealSensitiveField,
   submitProfileChangeRequest,
   exportEmployees,
+  anonymizeEmployee,
 } from '../controllers/employee.controller.js';
 import { requireAuth, requireRealSuperAdmin } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/rbac.js';
@@ -49,6 +50,7 @@ router.get('/', listEmployees);
 router.post('/', requirePermission('employee.create'), createEmployee);
 router.get('/:id', getEmployeeById);
 router.patch('/:id/protection', requireRealSuperAdmin, setEmployeeProtection);
+router.post('/:id/anonymize', requireRealSuperAdmin, anonymizeEmployee);
 router.put('/:id', requirePermission('employee.update'), updateEmployee);
 router.delete('/:id', requirePermission('employee.delete'), deleteEmployee);
 router.patch('/:id/status', requirePermission('employee.update'), updateEmployeeStatus);
