@@ -13,9 +13,9 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/', listDepartments);
-router.post('/', requirePermission('department.manage'), createDepartment);
-router.put('/:id', requirePermission('department.manage'), updateDepartment);
-router.delete('/:id', requirePermission('department.manage'), deleteDepartment);
+router.post('/', requirePermission(['department.manage', 'employee.update']), createDepartment);
+router.put('/:id', requirePermission(['department.manage', 'employee.update']), updateDepartment);
+router.delete('/:id', requirePermission(['department.manage', 'employee.update']), deleteDepartment);
 
 export default router;
 
