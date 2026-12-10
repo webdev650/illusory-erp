@@ -1,7 +1,10 @@
 import mongoose from 'mongoose';
+import ExcelJS from 'exceljs';
+import PDFDocument from 'pdfkit';
 import { Employee } from '../models/Employee.js';
 import { User } from '../models/User.js';
 import { Role } from '../models/Role.js';
+import { Session } from '../models/Session.js';
 import { LeavePolicyYear } from '../models/LeavePolicyYear.js';
 import { sendSuccess, sendError } from '../utils/apiResponse.js';
 import { sanitizeEmployee } from '../utils/masking.js';
@@ -26,18 +29,19 @@ import {
 // GET /api/v1/employees - List employees with filters & pagination
 export const listEmployees = async (req, res, next) => {
   try {
-    const { search, department, status, page = 1, limit = 10 } = req.query;
+    const { search, department, status, sortBy = 'createdAt', sortOrder = 'desc', page = 1, limit = 10 } = req.query;
 
     const query = { isDeleted: false };
 
-    // Search by firstName, lastName, officialEmail, or employeeId
+    // Search by firstName, lastName, officialEmail, or employeeId (regex-escaped)
     if (search) {
+      const safeSearch = String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       query.$or = [
-        { 'personal.firstName': { $regex: search, $options: 'i' } },
-        { 'personal.lastName': { $regex: search, $options: 'i' } },
-        { 'personal.officialEmail': { $regex: search, $options: 'i' } },
-        { employeeId: { $regex: search, $options: 'i' } },
-        { 'employment.designation': { $regex: search, $options: 'i' } },
+        { 'personal.firstName': { $regex: safeSearch, $options: 'i' } },
+        { 'personal.lastName': { $regex: safeSearch, $options: 'i' } },
+        { 'personal.officialEmail': { $regex: safeSearch, $options: 'i' } },
+        { employeeId: { $regex: safeSearch, $options: 'i' } },
+        { 'employment.designation': { $regex: safeSearch, $options: 'i' } },
       ];
     }
 
@@ -53,12 +57,21 @@ export const listEmployees = async (req, res, next) => {
     const limitNum = parseInt(limit, 10) || 10;
     const skip = (pageNum - 1) * limitNum;
 
+    const allowedSortMap = {
+      employeeId: 'employeeId',
+      createdAt: 'createdAt',
+      name: 'personal.firstName',
+      joiningDate: 'employment.joiningDate',
+    };
+    const sortField = allowedSortMap[sortBy] || 'createdAt';
+    const sortDir = String(sortOrder).toLowerCase() === 'asc' ? 1 : -1;
+
     const [total, rawEmployees, settings] = await Promise.all([
       Employee.countDocuments(query),
       Employee.find(query)
         .populate('employment.department', 'name code')
         .populate('employment.reportingManager', 'personal.firstName personal.lastName employeeId')
-        .sort({ createdAt: -1 })
+        .sort({ [sortField]: sortDir, _id: 1 })
         .skip(skip)
         .limit(limitNum),
       getVisibilitySettings(),
@@ -274,7 +287,14 @@ export const updateEmployee = async (req, res, next) => {
       return sendError(res, 'Employee not found', 404);
     }
 
+    // Optimistic concurrency guard
+    if (req.body.__v !== undefined && Number(req.body.__v) !== Number(current.__v ?? 0)) {
+      return sendError(res, 'Conflict: this employee record was modified by another user. Please refresh and retry.', 409);
+    }
+
     const updateData = { ...req.body };
+    delete updateData.__v;
+    updateData.$inc = { __v: 1 };
 
     // Record history if designation or department changes
     const historyEntries = [];
@@ -377,8 +397,45 @@ export const updateEmployeeStatus = async (req, res, next) => {
       return sendError(res, 'Employee not found', 404);
     }
 
-    const oldStatus = employee.status;
+    // Visibility & Super Admin protection guard
+    const viewerRole = req.userRole || req.user?.role?.key || 'employee';
+    const targetUserDoc = await User.findOne({ employee: id }).populate('role', 'key').lean();
+    const targetRole = targetUserDoc?.role?.key;
+    if (viewerRole !== 'super_admin' && (employee.isProtected || targetRole === 'super_admin')) {
+      return sendError(res, 'Employee not found', 404);
+    }
+    const visCheck = await canView(req, id, 'profile');
+    if (!visCheck.allowed) {
+      return sendVisibilityDenied(res, visCheck);
+    }
+
+    // Block self-deactivation
     const targetStatus = status === 'confirmed' ? 'active' : status;
+    if (
+      String(employee._id) === String(req.user?.employee?._id || req.user?.employee) &&
+      ['resigned', 'terminated', 'inactive'].includes(targetStatus)
+    ) {
+      return sendError(res, 'You cannot deactivate your own account.', 403);
+    }
+
+    // Warn if deactivating a reporting manager with active direct reports unless force/replacement provided
+    if (['resigned', 'terminated', 'inactive'].includes(targetStatus) && !req.body.force && !req.body.replacementManagerId) {
+      const directReportsCount = await Employee.countDocuments({
+        'employment.reportingManager': id,
+        isDeleted: false,
+        status: { $in: ['active', 'probation', 'notice'] },
+      });
+      if (directReportsCount > 0) {
+        return sendError(
+          res,
+          `This employee manages ${directReportsCount} active direct report(s). Please reassign them or confirm with force=true.`,
+          409,
+          { directReportsCount }
+        );
+      }
+    }
+
+    const oldStatus = employee.status;
     employee.status = targetStatus;
 
     if (!employee.employment) employee.employment = {};
@@ -420,11 +477,15 @@ export const updateEmployeeStatus = async (req, res, next) => {
       }
     }
 
-    // If resigned or terminated or inactive, deactivate user
+    // If resigned or terminated or inactive, deactivate user and revoke active sessions
     if (['resigned', 'terminated', 'inactive'].includes(targetStatus)) {
-      await User.updateOne({ employee: id }, { isActive: false });
+      await User.updateOne({ employee: id }, { isActive: false, status: 'inactive' });
+      const targetUser = await User.findOne({ employee: id }).select('_id').lean();
+      if (targetUser) {
+        await Session.updateMany({ user: targetUser._id, isRevoked: { $ne: true } }, { isRevoked: true, revokedAt: new Date() });
+      }
     } else {
-      await User.updateOne({ employee: id }, { isActive: true });
+      await User.updateOne({ employee: id }, { isActive: true, status: 'active' });
     }
     await invalidateHierarchyCache();
 
@@ -549,7 +610,7 @@ export const uploadEmployeeDocument = async (req, res, next) => {
 export const updateReportingManager = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { managerId } = req.body;
+    const managerId = req.body.managerId ?? req.body.reportingManager;
 
     const employee = await Employee.findOne({ _id: id, isDeleted: false });
     if (!employee) {
@@ -774,6 +835,134 @@ export const bulkEmployeeAction = async (req, res, next) => {
     });
 
     return sendSuccess(res, { updatedCount }, `Bulk ${action} updated for ${updatedCount} employees`);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/v1/employees/export - Export employees to XLSX, CSV, or PDF
+export const exportEmployees = async (req, res, next) => {
+  try {
+    const { format = 'xlsx', department, status, search, includeSensitive, reason } = req.query;
+    const baseFilter = { isDeleted: false };
+    if (department) baseFilter['employment.department'] = department;
+    if (status) baseFilter.status = status;
+    if (search) {
+      const safeSearch = String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      baseFilter.$or = [
+        { 'personal.firstName': { $regex: safeSearch, $options: 'i' } },
+        { 'personal.lastName': { $regex: safeSearch, $options: 'i' } },
+        { 'personal.officialEmail': { $regex: safeSearch, $options: 'i' } },
+        { employeeId: { $regex: safeSearch, $options: 'i' } },
+      ];
+    }
+
+    // Scope strictly via central visibility service (HR never exports Super Admin / isProtected)
+    const scopedFilter = await applySubjectFilter(baseFilter, '_id', req, 'profile');
+    const employees = await Employee.find(scopedFilter)
+      .populate('employment.department', 'name')
+      .sort({ employeeId: 1, _id: 1 })
+      .lean();
+
+    const canReveal =
+      includeSensitive === 'true' &&
+      Boolean(reason && String(reason).trim().length >= 3) &&
+      (req.userRole === 'super_admin' || req.permissions?.includes('*') || req.permissions?.includes('employee.revealSensitive'));
+
+    const sanitizeFormula = (val) => {
+      const str = val == null ? '' : String(val);
+      return /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    };
+
+    const watermark = `Exported by ${req.user?.email || 'user'} on ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST`;
+
+    const headers = [
+      'Employee ID',
+      'Full Name',
+      'Official Email',
+      'Phone',
+      'Department',
+      'Designation',
+      'Status',
+      ...(canReveal ? ['PAN (Masked/Revealed)', 'Aadhaar (Masked/Revealed)'] : []),
+    ];
+
+    const rows = employees.map((e) => {
+      const masked = sanitizeEmployee(e);
+      return [
+        sanitizeFormula(e.employeeId || ''),
+        sanitizeFormula(`${e.personal?.firstName || ''} ${e.personal?.lastName || ''}`.trim()),
+        sanitizeFormula(e.personal?.officialEmail || ''),
+        sanitizeFormula(e.personal?.phone ? String(e.personal.phone) : ''),
+        sanitizeFormula(e.employment?.department?.name || ''),
+        sanitizeFormula(e.employment?.designation || ''),
+        sanitizeFormula(e.status || ''),
+        ...(canReveal
+          ? [sanitizeFormula(masked?.statutory?.pan || ''), sanitizeFormula(masked?.statutory?.aadhaar || '')]
+          : []),
+      ];
+    });
+
+    await logAudit({
+      req,
+      action: 'EXPORT',
+      entity: 'Employee',
+      entityId: null,
+      changes: {
+        filters: { format, department: department || null, status: status || null, includeSensitive: canReveal },
+        rowCount: rows.length,
+        watermark,
+      },
+    });
+
+    const fmt = String(format).toLowerCase();
+    if (fmt === 'pdf') {
+      const doc = new PDFDocument({ margin: 36, size: 'A4' });
+      const chunks = [];
+      doc.on('data', (c) => chunks.push(c));
+      doc.on('end', () => {
+        const pdfBuf = Buffer.concat(chunks);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', 'attachment; filename="illusory-employees-export.pdf"');
+        res.status(200).send(pdfBuf);
+      });
+      doc.fontSize(14).text('Illusory Design Studios - Employee Directory Export', { align: 'left' });
+      doc.fontSize(8).fillColor('#666666').text(watermark);
+      doc.moveDown(0.5);
+      rows.forEach((r, idx) => {
+        doc.fontSize(9).fillColor('#111111').text(`${idx + 1}. ${r[0]} | ${r[1]} | ${r[2]} | ${r[4]} | ${r[6]}`);
+      });
+      doc.end();
+      return;
+    }
+
+    if (fmt === 'csv') {
+      const csvEscape = (v) => `"${String(v).replace(/"/g, '""')}"`;
+      const csvText = [
+        `# ${watermark}`,
+        headers.map(csvEscape).join(','),
+        ...rows.map((r) => r.map(csvEscape).join(',')),
+      ].join('\n');
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="illusory-employees-export.csv"');
+      return res.status(200).send(csvText);
+    }
+
+    // Default: XLSX via ExcelJS
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Employees');
+    sheet.addRow([watermark]);
+    sheet.addRow(headers);
+    rows.forEach((r) => {
+      const row = sheet.addRow(r);
+      row.eachCell((cell) => {
+        cell.numFmt = '@'; // Force text format so phone/IDs never become scientific notation
+      });
+    });
+    const buffer = await workbook.xlsx.writeBuffer();
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="illusory-employees-export.xlsx"');
+    return res.status(200).send(Buffer.from(buffer));
   } catch (err) {
     next(err);
   }

@@ -154,3 +154,14 @@ Status Legend:
   1. `server/src/routes/hrmsDashboard.routes.js`: added `approval.viewTeam`, `attendance.read`, `leave.approve` to `dashboardGuard` so Managers can access team-scoped dashboard metrics.
   2. `server/src/controllers/hrmsDashboard.controller.js`: added `validateDateRange` (`400` when `from > to`) and cache bypass on `?refresh=true` / `NODE_ENV=test`.
   3. `server/src/controllers/hrDashboard.controller.js`: avoided inventing `absent` counts while `automationEnabled` is `false` (or on week-offs/holidays), and scoped `pendingApprovals` to pending steps matching the viewer's role/employee & visibility rules.
+
+---
+
+## 7. Employee Management Verification & Minimal Fixes Log
+- **Automated Suites Added**: `server/tests/employeeVerification.test.js` (`8/8` pass, `0` skipped, including `120`-record pagination and parallel creation race test) and `client/tests/employeeVerification.spec.js` (`4/4` pass at `360` & `1440` dark/light).
+- **Minimal Fixes Applied**:
+  1. `server/src/models/Employee.js`: atomic `counters` sequence for `employeeId` auto-generation to prevent parallel race collisions and ID reuse.
+  2. `server/src/controllers/employee.controller.js` (`listEmployees`): regex-escaped search, `sortBy`/`sortOrder`, and deterministic `_id: 1` tie-breaker for pagination.
+  3. `server/src/controllers/employee.controller.js` (`updateEmployee`): optimistic concurrency (`__v` mismatch -> `409 Conflict`).
+  4. `server/src/controllers/employee.controller.js` (`updateEmployeeStatus`): visibility & Super-Admin protection (`404`), self-deactivation block (`403`), active direct-reports warning (`409`), and active `Session` revocation on deactivation.
+  5. `server/src/routes/employee.routes.js` & `server/src/controllers/employee.controller.js` (`exportEmployees`): `GET /api/v1/employees/export` (`xlsx`/`csv`/`pdf`) with visibility filtering (excludes SA for HR), formula-injection neutralization, sensitive column gating + watermark, and `AuditLog` (`action: 'EXPORT'`).

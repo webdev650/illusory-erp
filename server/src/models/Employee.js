@@ -299,20 +299,33 @@ employeeSchema.virtual('fullName').get(function () {
   return `${this.personal?.firstName || ''} ${this.personal?.lastName || ''}`.trim();
 });
 
-// Auto-generate employeeId (IDS001, IDS002, ...)
+// Auto-generate employeeId atomically (IDS001, IDS002, ...)
 employeeSchema.pre('save', async function () {
   if (this.isNew && !this.employeeId) {
-    const lastEmployee = await mongoose
-      .model('Employee')
-      .findOne({}, { employeeId: 1 }, { sort: { createdAt: -1 } });
-
-    let nextNumber = 1;
-    if (lastEmployee && lastEmployee.employeeId) {
-      const match = lastEmployee.employeeId.match(/\d+$/);
-      if (match) {
-        nextNumber = parseInt(match[0], 10) + 1;
+    const counters = mongoose.connection.db.collection('counters');
+    let counterDoc = await counters.findOne({ _id: 'employeeId' });
+    if (!counterDoc) {
+      const allIds = await mongoose
+        .model('Employee')
+        .find({ employeeId: /^IDS\d+$/ }, { employeeId: 1 })
+        .lean();
+      let maxNum = 0;
+      for (const doc of allIds) {
+        const n = parseInt(doc.employeeId.replace(/^IDS/, ''), 10);
+        if (!Number.isNaN(n) && n > maxNum) maxNum = n;
       }
+      await counters.updateOne(
+        { _id: 'employeeId' },
+        { $setOnInsert: { seq: maxNum } },
+        { upsert: true }
+      );
     }
+    const updated = await counters.findOneAndUpdate(
+      { _id: 'employeeId' },
+      { $inc: { seq: 1 } },
+      { returnDocument: 'after', upsert: true }
+    );
+    const nextNumber = updated?.seq || 1;
     this.employeeId = `IDS${String(nextNumber).padStart(3, '0')}`;
   }
 });

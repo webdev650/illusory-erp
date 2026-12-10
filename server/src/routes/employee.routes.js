@@ -18,6 +18,7 @@ import {
   triggerLifecycleAction,
   revealSensitiveField,
   submitProfileChangeRequest,
+  exportEmployees,
 } from '../controllers/employee.controller.js';
 import { requireAuth, requireRealSuperAdmin } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/rbac.js';
@@ -40,6 +41,7 @@ router.put('/me', updateMyProfile);
 router.get('/summary', getEmployeeSummary);
 router.get('/orgchart', getOrgChart);
 router.get('/data-quality', requirePermission('employee.read'), getDataQualityAudit);
+router.get('/export', requirePermission(['employee.export', 'report.export', 'employee.create']), exportEmployees);
 router.post('/bulk-action', requirePermission('employee.update'), bulkEmployeeAction);
 router.post('/me/profile-change', submitProfileChangeRequest);
 
