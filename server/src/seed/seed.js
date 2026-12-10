@@ -97,6 +97,13 @@ const seedDatabase = async () => {
         isSystem: true,
       },
       {
+        name: 'Sales Executive',
+        key: 'sales',
+        description: 'Sales team access to own leads, contacts, accounts, deals, activities, and quotations',
+        permissions: ROLE_PERMISSIONS.sales,
+        isSystem: true,
+      },
+      {
         name: 'Employee',
         key: 'employee',
         description: 'Employee self-service access to personal profile, attendance, leaves, and requests',

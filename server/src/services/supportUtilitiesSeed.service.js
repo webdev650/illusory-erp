@@ -18,10 +18,26 @@ import { invalidateHierarchyCache } from './visibility.service.js';
 export const syncRolePermissionsCatalog = async () => {
   for (const [key, perms] of Object.entries(ROLE_PERMISSIONS)) {
     if (!Array.isArray(perms) || perms.includes('*')) continue;
-    await Role.updateOne(
-      { key },
-      { $addToSet: { permissions: { $each: perms } } }
-    );
+    if (key === 'sales') {
+      await Role.updateOne(
+        { key },
+        {
+          $setOnInsert: {
+            name: 'Sales Executive',
+            key: 'sales',
+            description: 'Sales team access to own leads, contacts, accounts, deals, activities, and quotations',
+            isSystem: true,
+          },
+          $addToSet: { permissions: { $each: perms } },
+        },
+        { upsert: true }
+      );
+    } else {
+      await Role.updateOne(
+        { key },
+        { $addToSet: { permissions: { $each: perms } } }
+      );
+    }
   }
 };
 

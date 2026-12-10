@@ -29,7 +29,7 @@ const notificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['approval', 'attendance', 'leave', 'announcement', 'ticket', 'meeting', 'policy', 'system'],
+      enum: ['approval', 'attendance', 'leave', 'announcement', 'ticket', 'meeting', 'policy', 'crm', 'system'],
       default: 'system',
     },
   },

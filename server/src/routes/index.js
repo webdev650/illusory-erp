@@ -25,6 +25,7 @@ import adminRoutes from './admin.routes.js';
 import supportRoutes from './support.routes.js';
 import utilitiesRoutes from './utilities.routes.js';
 import meetingRoutes from './meeting.routes.js';
+import crmRoutes from './crm.routes.js';
 import { getMyPerformance } from '../controllers/performance.controller.js';
 import { getResolvedHomeGreeting } from '../controllers/menuConfig.controller.js';
 import { globalSearch } from '../controllers/visibility.controller.js';
@@ -72,6 +73,7 @@ router.use('/admin', adminRoutes);
 router.use('/support', supportRoutes);
 router.use('/utilities', utilitiesRoutes);
 router.use('/meetings', meetingRoutes);
+router.use('/crm', crmRoutes);
 router.get('/search', requireAuth, globalSearch);
 
 export default router;

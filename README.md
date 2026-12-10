@@ -457,4 +457,24 @@ Illusory ERP uses one centralized policy engine ([`visibility.service.js`](serve
 | `/meetings` | My Meetings Calendar + Rooms + Busy Slots + RSVP + Action->Task | Same | Same + Room Manage | Same | All Studio Meetings (`meeting.viewAll`) + Room Manage |
 | `/notifications` | Own Notifications | Own Notifications | Own Notifications | Own Notifications | Own Notifications |
 
+---
+
+## 📈 CRM Module (Phase 1: Core Backend & Visibility)
+
+### Overview
+- **Roles & Visibility**:
+  - **Super Admin**: Full access to all leads, accounts, contacts, deals, activities, settings, and protected records.
+  - **Sales (`sales` role)**: Sees and works only on **own** and explicitly `sharedWith` CRM records (`crm.view`, `crm.lead.*`, `crm.deal.*`, `crm.contact.*`, `crm.account.*`, `crm.activity.*`, `crm.viewValue`).
+  - **Managers (`project_manager`)**: Sees reporting team's CRM records via `visibility.service.js` (`crm.viewTeam`).
+  - **HR & Non-Sales Employees**: `403 Forbidden` on `/api/v1/crm/*`.
+  - **Super Admin Protection**: Super Admin-owned CRM records have `isProtected: true` and return `404` to non-Super Admins.
+- **Core Collections**:
+  - `CrmLead` (`IDS/LD/<yy>/<0001>` atomic, UTM/campaign, `serviceInterest`, integer paise budget, rule-based score hint, duplicate detection & merge, rule/round-robin assignment, mandatory-reason reassignment with `AuditLog`).
+  - `Client` (reused & extended with `prospect`/`active`/`past`/`inactive` status, `gstin`, AES-encrypted `panEncrypted` + `panMasked`, billing/shipping addresses, `owner`, `isProtected`).
+  - `CrmContact` (decision maker, WhatsApp, preferred channel, linked to `Client`).
+  - `CrmDeal` (`IDS/DL/<yy>/<0001>` atomic, integer paise `valuePaise`, `stageHistory` with duration tracking, `Won` -> optional `Project` creation + `Client` activation).
+  - `CrmActivity` (calls, emails, meetings with optional linked `Meeting` creation, Cloudinary attachments, follow-up reminder preview/dispatch gated behind `AttendancePolicy.automationEnabled`).
+- **Permissions**: `crm.view`, `crm.viewTeam`, `crm.viewAll`, `crm.lead.create`, `crm.lead.update`, `crm.lead.delete`, `crm.lead.assign`, `crm.deal.create`, `crm.deal.update`, `crm.deal.delete`, `crm.contact.create`, `crm.contact.update`, `crm.contact.delete`, `crm.account.create`, `crm.account.update`, `crm.account.delete`, `crm.activity.create`, `crm.activity.update`, `crm.activity.delete`, `crm.quote.create`, `crm.quote.approve`, `crm.quote.send`, `crm.import`, `crm.export`, `crm.configure`, `crm.report.view`, `crm.forecast.view`, `crm.viewValue`.
+
+
 
