@@ -12,6 +12,10 @@ export default {
     'tests/projectModuleRebuild.test.js',
     'tests/supportUtilitiesMeetings.test.js',
     'tests/visibilityMatrix.test.js',
+    'tests/dashboardVerification.test.js',
+    'tests/employeeVerification.test.js',
+    'tests/employeeProfileVerification.test.js',
+    'tests/departmentDesignation.test.js',
   ],
   testTimeout: 30000,
 };
