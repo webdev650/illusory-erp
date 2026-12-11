@@ -10,6 +10,7 @@ import {
   getMyProfile,
   updateMyProfile,
   uploadEmployeePhoto,
+  removeEmployeePhoto,
   uploadEmployeeDocument,
   getEmployeeSummary,
   getOrgChart,
@@ -60,6 +61,7 @@ router.post('/:id/reveal', requirePermission('employee.revealSensitive'), reveal
 
 // Upload routes
 router.post('/:id/photo', upload.single('photo'), uploadEmployeePhoto);
+router.delete('/:id/photo', removeEmployeePhoto);
 router.post(
   '/:id/documents',
   requirePermission('employee.update'),

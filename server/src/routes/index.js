@@ -31,6 +31,7 @@ import crmRoutes from './crm.routes.js';
 import issueRoutes from './issue.routes.js';
 import releaseRoutes from './release.routes.js';
 import testScenarioRoutes from './testScenario.routes.js';
+import safetyInfoRoutes from './safetyInfo.routes.js';
 import { getMyPerformance } from '../controllers/performance.controller.js';
 import { getResolvedHomeGreeting } from '../controllers/menuConfig.controller.js';
 import { globalSearch } from '../controllers/visibility.controller.js';
@@ -84,6 +85,7 @@ router.use('/crm', crmRoutes);
 router.use('/issues', issueRoutes);
 router.use('/releases', releaseRoutes);
 router.use('/test-scenarios', testScenarioRoutes);
+router.use('/safety-info', safetyInfoRoutes);
 router.get('/search', requireAuth, globalSearch);
 
 export default router;

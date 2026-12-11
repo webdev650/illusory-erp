@@ -535,6 +535,17 @@ export const updateEmployeeStatus = async (req, res, next) => {
 };
 
 // POST /api/v1/employees/:id/photo - Upload profile picture
+const isValidImageBuffer = (buf) => {
+  if (!buf || buf.length < 12) return false;
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return true;
+  // PNG: 89 50 4E 47
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return true;
+  // WebP: RIFF....WEBP
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return true;
+  return false;
+};
+
 export const uploadEmployeePhoto = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -542,11 +553,33 @@ export const uploadEmployeePhoto = async (req, res, next) => {
       return sendError(res, 'No photo provided', 400);
     }
 
-    const isSelf = req.user.employee && String(req.user.employee) === String(id);
-    const hasUploadPerm = req.permissions.includes('*') || req.permissions.includes('employee.update');
+    // Reject 0-byte, >5MB, double extensions, or non-image content
+    if (req.file.size === 0 || req.file.size > 5 * 1024 * 1024) {
+      return sendError(res, 'Photo must be between 1 byte and 5 MB', 400);
+    }
+    const origName = String(req.file.originalname || '');
+    if ((origName.match(/\./g) || []).length > 1 || !/\.(jpe?g|png|webp)$/i.test(origName)) {
+      return sendError(res, 'Invalid file name or extension. Allowed: jpg, png, webp', 400);
+    }
+    if (req.file.buffer && !isValidImageBuffer(req.file.buffer)) {
+      return sendError(res, 'Corrupt or invalid image content', 400);
+    }
 
-    if (!isSelf && !hasUploadPerm) {
-      return sendError(res, 'You do not have permission to change this photo', 403);
+    const targetEmp = await Employee.findById(id);
+    if (!targetEmp) {
+      return sendError(res, 'Employee not found', 404);
+    }
+
+    const isSelf = req.user.employee && String(req.user.employee._id || req.user.employee) === String(id);
+    const isSuperAdmin = req.userRole === 'super_admin';
+    const isHr = req.userRole === 'hr';
+    const targetUser = await User.findOne({ employee: id }).populate('role').lean();
+    const targetRole = String(targetUser?.role?.slug || targetUser?.role?.name || '').toLowerCase();
+
+    if (!isSelf && !isSuperAdmin) {
+      if (!isHr || targetRole.includes('super_admin')) {
+        return sendError(res, 'You do not have permission to change this photo', 403);
+      }
     }
 
     const photoData = {
@@ -554,15 +587,8 @@ export const uploadEmployeePhoto = async (req, res, next) => {
       publicId: req.file.filename,
     };
 
-    const employee = await Employee.findByIdAndUpdate(
-      id,
-      { 'personal.photo': photoData },
-      { new: true }
-    );
-
-    if (!employee) {
-      return sendError(res, 'Employee not found', 404);
-    }
+    targetEmp.personal.photo = photoData;
+    await targetEmp.save();
 
     await logAudit({
       req,
@@ -573,6 +599,41 @@ export const uploadEmployeePhoto = async (req, res, next) => {
     });
 
     return sendSuccess(res, photoData, 'Photo uploaded successfully');
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const removeEmployeePhoto = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const targetEmp = await Employee.findById(id);
+    if (!targetEmp) return sendError(res, 'Employee not found', 404);
+
+    const isSelf = req.user.employee && String(req.user.employee._id || req.user.employee) === String(id);
+    const isSuperAdmin = req.userRole === 'super_admin';
+    const isHr = req.userRole === 'hr';
+    const targetUser = await User.findOne({ employee: id }).populate('role').lean();
+    const targetRole = String(targetUser?.role?.slug || targetUser?.role?.name || '').toLowerCase();
+
+    if (!isSelf && !isSuperAdmin) {
+      if (!isHr || targetRole.includes('super_admin')) {
+        return sendError(res, 'You do not have permission to remove this photo', 403);
+      }
+    }
+
+    targetEmp.personal.photo = { url: '', publicId: '' };
+    await targetEmp.save();
+
+    await logAudit({
+      req,
+      action: 'REMOVE_PHOTO',
+      entity: 'Employee',
+      entityId: id,
+      changes: { removed: true },
+    });
+
+    return sendSuccess(res, { url: '', publicId: '' }, 'Photo removed successfully');
   } catch (error) {
     next(error);
   }

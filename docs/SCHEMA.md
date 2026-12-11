@@ -1,7 +1,7 @@
 # Illusory ERP — Database Schema Reference
 
 > Auto-generated from `server/src/models/*.js` via `npm run docs:schema`. Do not edit manually.
-> Total Mongoose models: **97**
+> Total Mongoose models: **98**
 
 ## AccessLog (`accesslogs`)
 
@@ -2288,6 +2288,38 @@
 - `{"employee":1}`
 - `{"date":1}`
 - `{"employee":1,"date":1,"createdAt":-1}`
+
+## SafetyInfo (`safetyinfos`)
+
+| Field | Type | Required | Default | Enum / Ref | Flags |
+|---|---|---|---|---|---|
+| `_id` | ObjectId | No | `fn()` | — | — |
+| `adminEditHistory` | Array | No | `fn()` | — | — |
+| `consent.accepted` | Boolean | No | `false` | — | — |
+| `consent.acceptedAt` | Date | No | `null` | — | — |
+| `consent.version` | String | No | `"v1.0"` | — | — |
+| `consent.withdrawnAt` | Date | No | `null` | — | — |
+| `createdAt` | Date | No | — | — | — |
+| `emergencyCard.enabled` | Boolean | No | `false` | — | — |
+| `emergencyCard.sharedFields` | Array | No | `fn()` | — | — |
+| `employee` | ObjectId | Yes | — | ref: `Employee` | — |
+| `encryptedFields.accessibilityNeeds` | String | No | `null` | — | — |
+| `encryptedFields.allergies` | String | No | `null` | — | — |
+| `encryptedFields.bloodGroupNotes` | String | No | `null` | — | — |
+| `encryptedFields.doctorName` | String | No | `null` | — | — |
+| `encryptedFields.doctorPhone` | String | No | `null` | — | — |
+| `encryptedFields.freeNotes` | String | No | `null` | — | — |
+| `encryptedFields.healthInsuranceDetails` | String | No | `null` | — | — |
+| `encryptedFields.homeSafetyNotes` | String | No | `null` | — | — |
+| `encryptedFields.medicalConditions` | String | No | `null` | — | — |
+| `encryptedFields.regularMedication` | String | No | `null` | — | — |
+| `encryptedFields.secondEmergencyContact` | String | No | `null` | — | — |
+| `encryptedFields.trustedPersonToCall` | String | No | `null` | — | — |
+| `isDemo` | Boolean | No | `false` | — | — |
+| `updatedAt` | Date | No | — | — | — |
+
+**Indexes (1)**:
+- `{"employee":1}` (unique)
 
 ## SalaryStructure (`salarystructures`)
 

@@ -29,6 +29,7 @@ MongoDB has no built-in row-level security. Illusory ERP enforces access in four
 |---|---|---|---|---|---|
 | `User`, `Role`, `Session`, `AuthEvent`, `AuthSettings`, `PasswordResetToken`, `ViewAsSession`, `MenuConfig`, `VisibilitySettings` | All | Non-SA / Own | Own | Own | Login/Reset only |
 | `Employee`, `Department`, `Designation`, `ManagerHierarchy`, `ExitClearance` | All | All non-SA | Team | Own + Public Card | None |
+| `SafetyInfo` | Reveal w/ reason + password (own SA only) | None (404) | Emergency card only if enabled (404 else) | Own CRUD + AccessLog | None |
 | `EmployeeSalary`, `SalaryStructure`, `PayrollRun` | All | Authorized only | None | Own payslip | None |
 | `Attendance`, `AttendanceLog`, `AttendancePolicy`, `AttendanceRegularization`, `ClockInIntent`, `LateReasonOption`, `LatePenaltyRecord`, `Shift`, `ShiftAssignment`, `RosterChangeHistory`, `BulkAction`, `CriticalDate`, `ActiveTimer`, `TimeEntry`, `Timesheet` | All | All non-SA | Team | Own | None |
 | `LeaveType`, `LeaveBalance`, `LeaveLedger`, `LeavePolicyYear`, `LeaveRequest`, `CompOffCredit`, `CompOffRequest`, `PartialDayRequest`, `RemoteWorkRequest`, `Holiday`, `SettlementAudit` | All | All non-SA | Team | Own | None |
