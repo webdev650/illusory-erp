@@ -765,7 +765,13 @@ export const getUtilitiesCalendar = async (req, res, next) => {
     const [holidays, events, employees] = await Promise.all([
       Holiday.find({ isActive: { $ne: false }, date: { $gte: yearStart, $lte: yearEnd } }).sort({ date: 1 }).lean(),
       CriticalDate.find({ isActive: { $ne: false }, targetDate: { $gte: yearStart, $lte: yearEnd } }).sort({ targetDate: 1 }).lean(),
-      Employee.find({ status: { $in: ['active', 'probation'] }, isDeleted: false })
+      Employee.find({
+        $or: [
+          { status: { $in: ['active', 'probation'] } },
+          { 'employment.status': { $in: ['active', 'probation'] } },
+        ],
+        isDeleted: { $ne: true },
+      })
         .select('employeeId personal.firstName personal.lastName personal.dob personal.photo employment.designation employment.dateOfJoining isProtected')
         .lean(),
     ]);
