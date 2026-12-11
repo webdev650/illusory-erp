@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldAlert, Lock, Trash2, Save, Eye } from 'lucide-react';
-import { api } from '../../services/api';
+import api from '../../api/axios';
 
 const FIELD_LABELS = [
   ['medicalConditions', 'Medical conditions'],

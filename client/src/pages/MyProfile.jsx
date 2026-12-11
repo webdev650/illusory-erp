@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
+import MySafetyInfoSection from '../components/profile/MySafetyInfoSection';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { ConfirmDialog } from '../components/ui';
@@ -403,10 +405,21 @@ export const MyProfile = () => {
 
       {/* Statutory / Bank details snapshot (Masked) */}
       <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
-          <Shield className="w-4 h-4 text-purple-600" />
-          Statutory & Bank Records (Masked for Security)
-        </h3>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <Shield className="w-4 h-4 text-purple-600" />
+            Statutory & Bank Records (Masked for Security)
+          </h3>
+          {['super_admin', 'hr'].includes(user?.role?.slug || user?.role) && profile?._id && (
+            <button
+              type="button"
+              onClick={() => navigate(`/hrms/employees/${profile._id}`)}
+              className="rounded-lg bg-brand-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-brand-700"
+            >
+              Edit Full Record
+            </button>
+          )}
+        </div>
         <p className="text-xs text-slate-500 mb-4">
           To update your statutory or banking details, please submit an official request with verified documents to the HR & Finance Department.
         </p>
