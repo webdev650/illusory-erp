@@ -132,6 +132,7 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
       { label: 'Reports', path: '/modules/reports', key: 'reports' },
       { label: 'Approvals', path: '/approvals', key: 'approvals' },
       { label: 'Meeting(s)', path: '/meetings', key: 'meetings' },
+      { label: 'Employees', path: '/hrms/employees', key: 'employees' },
     ],
     super_admin: [
       { label: 'Home', path: '/', key: 'home' },
@@ -140,6 +141,7 @@ export const Navbar = ({ setIsMobileOpen, onOpenCustomizeDrawer }) => {
       { label: 'Reports', path: '/modules/reports', key: 'reports' },
       { label: 'Approvals', path: '/approvals', key: 'approvals' },
       { label: 'Meeting(s)', path: '/meetings', key: 'meetings' },
+      { label: 'Employees', path: '/hrms/employees', key: 'employees' },
     ],
   };
 
