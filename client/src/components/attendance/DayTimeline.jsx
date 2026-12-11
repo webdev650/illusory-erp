@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Clock, LogIn, LogOut, Coffee, AlertTriangle } from 'lucide-react';
-import { api } from '../../services/api';
-import { formatTimeIST } from '../../utils/dateTime';
+import api from '../../api/axios';
 
 const KIND_STYLES = {
   login: { icon: LogIn, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-500/10' },
@@ -63,14 +62,12 @@ export default function DayTimeline({ employeeId, date, showSeconds = false }) {
         {data.events.map((ev, idx) => {
           const cfg = KIND_STYLES[ev.kind] || KIND_STYLES.in;
           const Icon = cfg.icon;
-          const timeLabel = formatTimeIST
-            ? formatTimeIST(ev.time, showSeconds)
-            : new Date(ev.time).toLocaleTimeString('en-IN', {
-                timeZone: 'Asia/Kolkata',
-                hour: 'numeric',
-                minute: '2-digit',
-                ...(showSeconds ? { second: '2-digit' } : {}),
-              });
+          const timeLabel = new Date(ev.time).toLocaleTimeString('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            hour: 'numeric',
+            minute: '2-digit',
+            ...(showSeconds ? { second: '2-digit' } : {}),
+          });
           return (
             <li key={`${ev.kind}-${ev.time}-${idx}`} className="flex items-start gap-2.5 text-xs">
               <span className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${cfg.bg} ${cfg.color}`}>

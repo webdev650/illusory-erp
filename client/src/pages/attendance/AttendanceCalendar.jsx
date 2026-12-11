@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
 import { PageHeader, Card, Button, Badge } from '../../components/ui';
+import DayTimeline from '../../components/attendance/DayTimeline';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -725,6 +726,16 @@ export const AttendanceCalendar = () => {
                 <p className="text-slate-500 text-[11px]">
                   Timing: {activeDayDetail.shift?.startTime} to {activeDayDetail.shift?.endTime} (Grace: 15 mins)
                 </p>
+              </div>
+
+              {/* Login-to-Logout Day Timeline */}
+              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Full Day Timeline</h4>
+                <DayTimeline
+                  employeeId={selectedEmployeeId || user?.employee?._id || user?.employee}
+                  date={activeDayDetail.date}
+                  showSeconds
+                />
               </div>
 
               {/* Punch Timeline */}
