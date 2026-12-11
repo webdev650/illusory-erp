@@ -512,13 +512,22 @@ export const Utilities = () => {
           </Card>
 
           <Card className="p-5 space-y-4">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Cake className="w-4 h-4 text-rose-500" /> Birthdays &amp; Work Anniversaries (Day &amp; Month)
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Cake className="w-4 h-4 text-rose-500" /> Birthdays &amp; Work Anniversaries (Day &amp; Month)
+              </h3>
+              <button
+                type="button"
+                onClick={() => navigate('/hrms/employees')}
+                className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-700"
+              >
+                + Add / Update
+              </button>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
                 <p className="text-[11px] font-bold uppercase text-slate-400">Birthdays</p>
-                {(calendarData.birthdays || []).slice(0, 12).map((b, i) => (
+                {(calendarData.birthdays || []).map((b, i) => (
                   <div key={i} className="flex justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50">
                     <span className="font-medium truncate">{b.name}</span>
                     <span className="text-slate-500 shrink-0 ml-2">
@@ -529,7 +538,7 @@ export const Utilities = () => {
               </div>
               <div className="space-y-1.5">
                 <p className="text-[11px] font-bold uppercase text-slate-400">Work Anniversaries</p>
-                {(calendarData.anniversaries || []).slice(0, 12).map((a, i) => (
+                {(calendarData.anniversaries || []).map((a, i) => (
                   <div key={i} className="flex justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50">
                     <span className="font-medium truncate">{a.name}</span>
                     <span className="text-slate-500 shrink-0 ml-2">
