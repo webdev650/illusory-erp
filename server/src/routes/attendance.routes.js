@@ -14,6 +14,8 @@ import {
   getPolicy,
   updatePolicy,
   exportAttendance,
+  getDayTimeline,
+  getLoginSessionReport,
 } from '../controllers/attendanceSuite.controller.js';
 import {
   getPolicyConfirmations,
@@ -105,5 +107,9 @@ router.get('/automation/preview/late-penalties', requirePermission(['system.mana
 
 // Exporting
 router.get('/export', requirePermission(['attendance.read', 'report.export', 'hr.access']), exportAttendance);
+
+// Day timeline & Login/Session report
+router.get('/day-timeline', getDayTimeline);
+router.get('/login-session-report', requirePermission(['attendance.manage', 'hr.access', 'report.export']), getLoginSessionReport);
 
 export default router;

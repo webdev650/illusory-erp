@@ -208,6 +208,48 @@ export const checkOut = async (req, res, next) => {
   }
 };
 
+// Non-blocking Rule Book break warnings (IST)
+const computeBreakWarnings = ({ now, breakStart = null, reason = '', record = null }) => {
+  const warnings = [];
+  const istStr = now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour12: false });
+  const istDate = new Date(istStr);
+  const minsOfDay = istDate.getHours() * 60 + istDate.getMinutes();
+  const r = String(reason || '').toLowerCase();
+
+  if (r.includes('lunch')) {
+    if (minsOfDay < 13 * 60 || minsOfDay > 14 * 60) {
+      warnings.push('Lunch break outside 13:00–14:00 IST window');
+    }
+    if (breakStart) {
+      const durMin = Math.round((now - new Date(breakStart)) / 60000);
+      if (durMin > 45) {
+        warnings.push(`Lunch duration ${durMin}m (>45m; 45 vs 60m unverified, confirm with HR)`);
+      }
+    }
+  } else if (r.includes('tea') || r.includes('coffee')) {
+    if (minsOfDay < 16 * 60 || minsOfDay > 17 * 60) {
+      warnings.push('Tea break outside 16:00–17:00 IST window');
+    }
+    if (breakStart) {
+      const durMin = Math.round((now - new Date(breakStart)) / 60000);
+      if (durMin > 15) {
+        warnings.push(`Tea break ${durMin}m (>15m)`);
+      }
+    }
+  }
+
+  if (record?.checkIn && (now - new Date(record.checkIn)) / 60000 < 30) {
+    warnings.push('Break within first 30 minutes of clock-in');
+  }
+  if (record?.status === 'half_day' && breakStart) {
+    const durMin = Math.round((now - new Date(breakStart)) / 60000);
+    if (durMin > 10) {
+      warnings.push(`Half-day break ${durMin}m (>10m)`);
+    }
+  }
+  return warnings;
+};
+
 // POST /api/v1/hr/attendance/break-in
 export const breakIn = async (req, res, next) => {
   try {
@@ -238,6 +280,8 @@ export const breakIn = async (req, res, next) => {
     });
     await record.save();
 
+    const warnings = computeBreakWarnings({ now: serverNow, reason: req.body?.reason, record });
+
     await AttendanceLog.create({
       employee: employeeId,
       date: dateStr,
@@ -245,12 +289,14 @@ export const breakIn = async (req, res, next) => {
       time: serverNow,
       source: 'web',
       note: req.body?.reason || 'Break started',
+      originalIntentTime: req.body?.originalIntentTime ? new Date(req.body.originalIntentTime) : null,
+      breakWarnings: warnings,
       changedBy: req.user._id,
     });
 
     return sendSuccess(
       res,
-      record,
+      { ...record.toObject(), breakWarnings: warnings },
       `Break started at ${serverNow.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`
     );
   } catch (err) {
@@ -281,6 +327,13 @@ export const breakOut = async (req, res, next) => {
     openBreak.end = serverNow;
     await record.save();
 
+    const warnings = computeBreakWarnings({
+      now: serverNow,
+      breakStart: openBreak.start,
+      reason: openBreak.reason,
+      record,
+    });
+
     await AttendanceLog.create({
       employee: employeeId,
       date: dateStr,
@@ -288,12 +341,14 @@ export const breakOut = async (req, res, next) => {
       time: serverNow,
       source: 'web',
       note: 'Resumed from break',
+      originalIntentTime: req.body?.originalIntentTime ? new Date(req.body.originalIntentTime) : null,
+      breakWarnings: warnings,
       changedBy: req.user._id,
     });
 
     return sendSuccess(
       res,
-      record,
+      { ...record.toObject(), breakWarnings: warnings },
       `Resumed from break at ${serverNow.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`
     );
   } catch (err) {

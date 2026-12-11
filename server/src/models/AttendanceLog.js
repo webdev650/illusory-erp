@@ -46,6 +46,14 @@ const attendanceLogSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    originalIntentTime: {
+      type: Date,
+      default: null,
+    },
+    breakWarnings: {
+      type: [String],
+      default: [],
+    },
     ip: {
       type: String,
       default: '',

@@ -16,6 +16,23 @@ import v1Routes from './routes/index.js';
 
 const app = express();
 
+// Trust first proxy (Vercel / Render / Nginx)
+app.set('trust proxy', 1);
+
+// Redirect HTTP to HTTPS in production
+app.use((req, res, next) => {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    req.headers['x-forwarded-proto'] &&
+    req.headers['x-forwarded-proto'] !== 'https'
+  ) {
+    return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+  }
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+
 // Assign unique X-Request-Id to every request
 app.use(requestIdMiddleware);
 

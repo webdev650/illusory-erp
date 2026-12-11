@@ -7,6 +7,11 @@
     "start": "node server/src/server.js",
     "build": "npm --prefix server install",
     "dev:server": "npm --prefix server run dev",
-    "dev:client": "npm --prefix client run dev"
+    "dev:client": "npm --prefix client run dev",
+    "docs:schema": "node scripts/generate-schema-docs.mjs",
+    "migrate": "node scripts/migrate.mjs up",
+    "migrate:status": "node scripts/migrate.mjs status",
+    "migrate:down": "node scripts/migrate.mjs down",
+    "secret-scan": "node scripts/secret-scan.mjs"
   }
 }

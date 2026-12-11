@@ -1,0 +1,7 @@
+# Use this workspace to collaborate
+workspace:
+  id: b556d94c-10a3-459b-87d7-29e30694689d
+
+localResources:
+  collections:
+    - ../server/docs/Illusory-ERP.postman_collection.json

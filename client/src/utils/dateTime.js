@@ -66,3 +66,17 @@ export const toISTInputDate = (iso = new Date()) => {
   const d = new Date(new Date(iso).getTime() + 5.5 * 60 * 60 * 1000);
   return d.toISOString().slice(0, 10);
 };
+
+/**
+ * Returns { drifted, diffMinutes } if device clock differs from server time by > thresholdMs (default 2 min).
+ */
+export const checkDeviceClockDrift = (serverTimeIso, thresholdMs = 120000) => {
+  if (!serverTimeIso) return { drifted: false, diffMinutes: 0 };
+  const serverMs = new Date(serverTimeIso).getTime();
+  if (Number.isNaN(serverMs)) return { drifted: false, diffMinutes: 0 };
+  const diffMs = Math.abs(Date.now() - serverMs);
+  return {
+    drifted: diffMs > thresholdMs,
+    diffMinutes: Math.round(diffMs / 60000),
+  };
+};

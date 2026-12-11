@@ -44,3 +44,18 @@ export const publicFormLimiter = rateLimit({
     message: 'Submission limit reached. Please try again later.',
   },
 });
+
+/**
+ * Limiter for sensitive-data reveal, document downloads, exports, ticket creation, and file uploads.
+ * 40 requests per 15 minutes window.
+ */
+export const sensitiveActionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'test' ? 200 : 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Rate limit exceeded for sensitive/export/upload actions. Please try again later.',
+  },
+});

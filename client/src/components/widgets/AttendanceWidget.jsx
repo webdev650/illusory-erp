@@ -195,7 +195,12 @@ export const AttendanceWidget = ({ onStatusChange }) => {
 
       const res = await api.post(endpoint, { type });
       if (res.success) {
-        setMsg({ type: 'success', text: res.message });
+        const warnings = res.data?.breakWarnings;
+        const text =
+          Array.isArray(warnings) && warnings.length > 0
+            ? `${res.message} (Note: ${warnings.join('; ')})`
+            : res.message;
+        setMsg({ type: 'success', text });
         await fetchAttendance();
         if (onStatusChange) onStatusChange();
       }

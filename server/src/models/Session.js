@@ -34,6 +34,15 @@ const sessionSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    loginAt: {
+      type: Date,
+      default: Date.now,
+      index: true,
+    },
+    lastActiveAt: {
+      type: Date,
+      default: Date.now,
+    },
     expiresAt: {
       type: Date,
       required: true,
@@ -43,9 +52,36 @@ const sessionSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    endedAt: {
+      type: Date,
+      default: null,
+    },
     revokedReason: {
       type: String,
       default: null,
+    },
+    endReason: {
+      type: String,
+      enum: [
+        'logout',
+        'inactivity_expiry',
+        'idle_timeout',
+        'revoked_by_user',
+        'revoked_by_admin',
+        'password_change',
+        'deactivated',
+        'token_reuse',
+        null,
+      ],
+      default: null,
+    },
+    browser: {
+      type: String,
+      default: '',
+    },
+    os: {
+      type: String,
+      default: '',
     },
     replacedBy: {
       type: mongoose.Schema.Types.ObjectId,

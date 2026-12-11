@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
 import { Session } from '../models/Session.js';
 import { AuthSettings } from '../models/AuthSettings.js';
+import { AuthEvent } from '../models/AuthEvent.js';
 import { PasswordResetToken } from '../models/PasswordResetToken.js';
 import {
   signToken,
@@ -105,6 +106,14 @@ export const login = async (req, res, next) => {
         count,
         lockUntil: count >= 15 ? Date.now() + 15 * 60 * 1000 : 0,
       });
+      await AuthEvent.create({
+        user: user?._id || null,
+        email: email.trim().toLowerCase(),
+        result: 'failure',
+        reason: user ? 'account_inactive' : 'user_not_found',
+        ip: req.ip || req.connection?.remoteAddress || null,
+        device: req.headers['user-agent'] || null,
+      }).catch(() => {});
       await padAuthTiming(startedAt);
       return sendError(res, 'Invalid email or password.', 401);
     }
@@ -131,6 +140,14 @@ export const login = async (req, res, next) => {
       if (user.failedLoginAttempts >= 5) {
         user.lockUntil = new Date(Date.now() + 15 * 60 * 1000);
         await user.save();
+        await AuthEvent.create({
+          user: user._id,
+          email: email.trim().toLowerCase(),
+          result: 'failure',
+          reason: 'account_locked',
+          ip: req.ip || req.connection?.remoteAddress || null,
+          device: req.headers['user-agent'] || null,
+        }).catch(() => {});
         await padAuthTiming(startedAt);
         return sendError(
           res,
@@ -139,6 +156,14 @@ export const login = async (req, res, next) => {
         );
       }
       await user.save();
+      await AuthEvent.create({
+        user: user._id,
+        email: email.trim().toLowerCase(),
+        result: 'failure',
+        reason: 'invalid_password',
+        ip: req.ip || req.connection?.remoteAddress || null,
+        device: req.headers['user-agent'] || null,
+      }).catch(() => {});
       await padAuthTiming(startedAt);
       return sendError(res, 'Invalid email or password.', 401);
     }
@@ -190,6 +215,14 @@ export const login = async (req, res, next) => {
 
     await user.save();
 
+    await AuthEvent.create({
+      user: user._id,
+      email: user.email,
+      result: 'success',
+      reason: 'login_success',
+      ip: req.ip || req.connection?.remoteAddress || null,
+      device: req.headers['user-agent'] || null,
+    }).catch(() => {});
     await logAudit({
       req: { ...req, user },
       action: 'USER_LOGIN',

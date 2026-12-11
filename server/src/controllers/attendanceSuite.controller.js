@@ -2,6 +2,8 @@ import { z } from 'zod';
 import mongoose from 'mongoose';
 import { Employee } from '../models/Employee.js';
 import { AttendanceLog } from '../models/AttendanceLog.js';
+import { Session } from '../models/Session.js';
+import { AuthEvent } from '../models/AuthEvent.js';
 import { AttendancePolicy } from '../models/AttendancePolicy.js';
 import { ClockInIntent } from '../models/ClockInIntent.js';
 import { LateReasonOption } from '../models/LateReasonOption.js';
@@ -494,6 +496,179 @@ export const exportAttendance = async (req, res, next) => {
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}.xlsx"`);
     return res.send(excelBuffer);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/v1/attendance/day-timeline?employeeId=&date=YYYY-MM-DD
+export const getDayTimeline = async (req, res, next) => {
+  try {
+    const dateStr = req.query.date || toISTDateString(new Date());
+    const targetEmployeeId = req.query.employeeId || req.user.employee?._id || req.user.employee;
+    if (!targetEmployeeId) {
+      return sendError(res, 'Employee ID is required', 400);
+    }
+
+    const emp = await Employee.findById(targetEmployeeId).select('user firstName lastName employeeId').lean();
+    if (!emp) {
+      return sendError(res, 'Employee not found', 404);
+    }
+
+    const perm = await canView(req.user, emp, 'attendance', 'view');
+    if (!perm.allowed) {
+      return sendVisibilityDenied(res, perm.reason);
+    }
+
+    const dayStart = new Date(`${dateStr}T00:00:00.000+05:30`);
+    const dayEnd = new Date(`${dateStr}T23:59:59.999+05:30`);
+
+    const [punches, sessions, dayStatus] = await Promise.all([
+      AttendanceLog.find({ employee: targetEmployeeId, date: dateStr }).sort({ time: 1 }).lean(),
+      emp.user
+        ? Session.find({
+            user: emp.user,
+            $or: [
+              { loginAt: { $gte: dayStart, $lte: dayEnd } },
+              { createdAt: { $gte: dayStart, $lte: dayEnd } },
+            ],
+          })
+            .select('loginAt lastActiveAt endedAt endReason revokedAt revokedReason browser os ip')
+            .sort({ loginAt: 1, createdAt: 1 })
+            .lean()
+        : [],
+      calculateDayStatus(targetEmployeeId, dateStr),
+    ]);
+
+    const events = [];
+    for (const s of sessions) {
+      const loginTime = s.loginAt || s.createdAt;
+      if (loginTime) {
+        events.push({
+          kind: 'login',
+          time: loginTime,
+          label: 'Logged in',
+          meta: { browser: s.browser || null, os: s.os || null, ip: s.ip || null },
+        });
+      }
+      const endTime = s.endedAt || s.revokedAt;
+      if (endTime) {
+        events.push({
+          kind: 'logout',
+          time: endTime,
+          label: `Session ended (${s.endReason || s.revokedReason || 'ended'})`,
+          meta: { reason: s.endReason || s.revokedReason || null },
+        });
+      }
+    }
+
+    for (const p of punches) {
+      const labels = {
+        in: 'Clock In',
+        out: 'Clock Out',
+        break_in: 'Break In',
+        break_out: 'Break Out',
+      };
+      events.push({
+        kind: p.type,
+        time: p.time,
+        label: labels[p.type] || p.type,
+        meta: {
+          source: p.source,
+          lateMinutes: p.lateMinutes || 0,
+          lateReasonLabel: p.lateReasonLabel || null,
+          lateNote: p.lateNote || null,
+          originalIntentTime: p.originalIntentTime || null,
+          breakWarnings: p.breakWarnings || [],
+        },
+      });
+    }
+
+    events.sort((a, b) => new Date(a.time) - new Date(b.time));
+
+    return sendSuccess(
+      res,
+      {
+        date: dateStr,
+        employee: {
+          _id: emp._id,
+          employeeId: emp.employeeId,
+          name: `${emp.firstName || ''} ${emp.lastName || ''}`.trim(),
+        },
+        dayStatus,
+        events,
+      },
+      'Day timeline retrieved'
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/v1/attendance/login-session-report?from=&to=&employeeId=&format=json|xlsx
+export const getLoginSessionReport = async (req, res, next) => {
+  try {
+    const { from, to, employeeId, format = 'json' } = req.query;
+    const empFilter = await applySubjectFilter(req.user, 'attendance', {});
+    if (employeeId) empFilter._id = employeeId;
+
+    const visibleEmployees = await Employee.find(empFilter)
+      .select('_id user firstName lastName employeeId')
+      .lean();
+    const userIds = visibleEmployees.map((e) => e.user).filter(Boolean);
+    const empByUser = new Map(visibleEmployees.map((e) => [String(e.user), e]));
+
+    const dateQuery = {};
+    if (from) dateQuery.$gte = new Date(`${from}T00:00:00.000+05:30`);
+    if (to) dateQuery.$lte = new Date(`${to}T23:59:59.999+05:30`);
+
+    const sessionQuery = { user: { $in: userIds } };
+    if (Object.keys(dateQuery).length > 0) sessionQuery.createdAt = dateQuery;
+
+    const sessions = await Session.find(sessionQuery)
+      .select('user loginAt lastActiveAt endedAt endReason revokedAt revokedReason browser os ip createdAt')
+      .sort({ createdAt: -1 })
+      .limit(500)
+      .lean();
+
+    const rows = sessions.map((s) => {
+      const emp = empByUser.get(String(s.user));
+      return {
+        EmployeeID: emp?.employeeId || '',
+        Name: emp ? `${emp.firstName || ''} ${emp.lastName || ''}`.trim() : '',
+        LoginAtIST: new Date(s.loginAt || s.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
+        LastActiveIST: s.lastActiveAt
+          ? new Date(s.lastActiveAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+          : '',
+        EndedAtIST:
+          s.endedAt || s.revokedAt
+            ? new Date(s.endedAt || s.revokedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+            : 'Active',
+        EndReason: s.endReason || s.revokedReason || (s.endedAt || s.revokedAt ? 'ended' : 'active'),
+        Browser: s.browser || '',
+        OS: s.os || '',
+        IP: s.ip || '',
+      };
+    });
+
+    if (format === 'xlsx') {
+      await logAudit({
+        req,
+        action: 'EXPORT_LOGIN_SESSION_REPORT',
+        entity: 'Session',
+        changes: { filters: { from, to, employeeId }, rowCount: rows.length },
+      });
+      const watermarkedRows = rows.map((r) => ({
+        ...r,
+        ExportedBy: req.user?.email || String(req.user?._id || ''),
+      }));
+      const excelBuffer = await exportToExcel(watermarkedRows, 'Login Session Report');
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', 'attachment; filename="login-session-report.xlsx"');
+      return res.send(excelBuffer);
+    }
+
+    return sendSuccess(res, { rows, count: rows.length }, 'Login and session report retrieved');
   } catch (error) {
     next(error);
   }
