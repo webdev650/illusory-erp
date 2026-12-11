@@ -530,8 +530,17 @@ export const Utilities = () => {
                 {(calendarData.birthdays || []).map((b, i) => (
                   <div key={i} className="flex justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50">
                     <span className="font-medium truncate">{b.name}</span>
-                    <span className="text-slate-500 shrink-0 ml-2">
-                      {b.day} {MONTHS[(b.month || 1) - 1]}
+                    <span className="flex items-center gap-2 shrink-0 ml-2">
+                      <span className="text-slate-500">
+                        {b.day} {MONTHS[(b.month || 1) - 1]}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => navigate(b._id || b.employeeId ? `/hrms/employees/${b._id || b.employeeId}` : '/hrms/employees')}
+                        className="text-[11px] font-semibold text-brand-600 hover:underline"
+                      >
+                        Edit
+                      </button>
                     </span>
                   </div>
                 ))}
@@ -541,8 +550,17 @@ export const Utilities = () => {
                 {(calendarData.anniversaries || []).map((a, i) => (
                   <div key={i} className="flex justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/50">
                     <span className="font-medium truncate">{a.name}</span>
-                    <span className="text-slate-500 shrink-0 ml-2">
-                      {a.day} {MONTHS[(a.month || 1) - 1]}
+                    <span className="flex items-center gap-2 shrink-0 ml-2">
+                      <span className="text-slate-500">
+                        {a.day} {MONTHS[(a.month || 1) - 1]}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => navigate(a._id || a.employeeId ? `/hrms/employees/${a._id || a.employeeId}` : '/hrms/employees')}
+                        className="text-[11px] font-semibold text-brand-600 hover:underline"
+                      >
+                        Edit
+                      </button>
                     </span>
                   </div>
                 ))}
