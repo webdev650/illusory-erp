@@ -432,6 +432,21 @@ export const App = () => {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="timesheets"
+          element={
+            <ProtectedRoute
+              requiredPermission={[
+                'activity.logOwn',
+                'activity.readOwn',
+                'activity.readTeam',
+                'activity.readAll',
+              ]}
+            >
+              <ActivityTracker />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Assets Module (Live) */}
         <Route
