@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
 import { PageHeader, Card, Button, Badge } from '../../components/ui';
 import AutomationBanner from '../../components/attendance/AutomationBanner';
+import DayTimeline from '../../components/attendance/DayTimeline';
 import {
   Clock,
   Calendar as CalendarIcon,
@@ -423,6 +424,12 @@ export const ManageLogs = () => {
                   <span className="text-[10px] uppercase font-bold text-slate-500">Total Worked</span>
                   <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{(activeDayEdit.workedMinutes / 60).toFixed(2)} hrs</p>
                 </div>
+              </div>
+
+              {/* Full Login-to-Logout Day Timeline */}
+              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Full Day Timeline</h4>
+                <DayTimeline employeeId={activeDayEdit.employeeId} date={activeDayEdit.date} showSeconds />
               </div>
 
               {/* Existing Punches List */}
