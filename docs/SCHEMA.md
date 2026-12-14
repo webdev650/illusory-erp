@@ -1,7 +1,47 @@
 # Illusory ERP — Database Schema Reference
 
 > Auto-generated from `server/src/models/*.js` via `npm run docs:schema`. Do not edit manually.
-> Total Mongoose models: **98**
+> Total Mongoose models: **100**
+
+## AccessGrant (`accessgrants`)
+
+| Field | Type | Required | Default | Enum / Ref | Flags |
+|---|---|---|---|---|---|
+| `_id` | ObjectId | No | `fn()` | — | — |
+| `createdAt` | Date | No | — | — | — |
+| `endAt` | Date | Yes | — | — | — |
+| `endedBy` | String | No | `null` | enum: expiry, grantor_return, manual, policy,  | — |
+| `endsOnGrantorReturn` | Boolean | No | `true` | — | — |
+| `grantee` | ObjectId | Yes | — | ref: `User` | — |
+| `grantor` | ObjectId | Yes | — | ref: `User` | — |
+| `includeGrantorPersonal` | Boolean | No | `false` | — | — |
+| `includes.modules` | Array | No | `fn()` | — | — |
+| `includes.pages` | Array | No | `fn()` | — | — |
+| `includes.permissions` | Array | No | `fn()` | — | — |
+| `includeSensitive` | Boolean | No | `false` | — | — |
+| `includeSuperAdminRecords` | Boolean | No | `false` | — | — |
+| `isDemo` | Boolean | No | `false` | — | — |
+| `lastUsedAt` | Date | No | `null` | — | — |
+| `linkApprovalDelegation` | Boolean | No | `false` | — | — |
+| `probationOverrideReason` | String | No | `""` | — | — |
+| `reason` | String | Yes | — | — | — |
+| `revokedAt` | Date | No | `null` | — | — |
+| `revokedBy` | ObjectId | No | `null` | ref: `User` | — |
+| `revokeReason` | String | No | `""` | — | — |
+| `scope` | String | No | `"custom"` | enum: single_page, whole_module, admin_away, full_access, custom | — |
+| `startAt` | Date | Yes | — | — | — |
+| `status` | String | No | `"scheduled"` | enum: scheduled, active, expired, revoked | — |
+| `updatedAt` | Date | No | — | — | — |
+| `usageCount` | Number | No | `0` | — | — |
+
+**Indexes (7)**:
+- `{"grantor":1}`
+- `{"grantee":1}`
+- `{"startAt":1}`
+- `{"endAt":1}`
+- `{"status":1}`
+- `{"grantee":1,"status":1,"startAt":1,"endAt":1}`
+- `{"grantor":1,"status":1,"endsOnGrantorReturn":1}`
 
 ## AccessLog (`accesslogs`)
 
@@ -1131,6 +1171,28 @@
 - `{"employee":1}`
 - `{"type":1}`
 - `{"status":1}`
+
+## GrantActionLog (`grantactionlogs`)
+
+| Field | Type | Required | Default | Enum / Ref | Flags |
+|---|---|---|---|---|---|
+| `_id` | ObjectId | No | `fn()` | — | — |
+| `action` | String | Yes | — | — | — |
+| `actor` | ObjectId | Yes | — | ref: `User` | — |
+| `afterRef` | String | No | `""` | — | — |
+| `beforeRef` | String | No | `""` | — | — |
+| `createdAt` | Date | No | — | — | — |
+| `grant` | ObjectId | Yes | — | ref: `AccessGrant` | — |
+| `grantor` | ObjectId | Yes | — | ref: `User` | — |
+| `isDemo` | Boolean | No | `false` | — | — |
+| `resource` | String | Yes | — | — | — |
+| `summary` | String | No | `""` | — | — |
+| `updatedAt` | Date | No | — | — | — |
+
+**Indexes (3)**:
+- `{"grant":1}`
+- `{"grantor":1,"createdAt":-1}`
+- `{"grant":1,"createdAt":-1}`
 
 ## Holiday (`holidays`)
 

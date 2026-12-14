@@ -5,6 +5,7 @@ import { User } from '../models/User.js';
 import { Session } from '../models/Session.js';
 import { AuthSettings } from '../models/AuthSettings.js';
 import { AuthEvent } from '../models/AuthEvent.js';
+import { endGrantsOnGrantorReturn } from '../services/accessDelegation.service.js';
 import { PasswordResetToken } from '../models/PasswordResetToken.js';
 import {
   signToken,
@@ -223,6 +224,9 @@ export const login = async (req, res, next) => {
       ip: req.ip || req.connection?.remoteAddress || null,
       device: req.headers['user-agent'] || null,
     }).catch(() => {});
+    if (String(user.role?.key || user.role?.slug || '').includes('super_admin')) {
+      await endGrantsOnGrantorReturn(user._id, 'grantor_return').catch(() => {});
+    }
     await logAudit({
       req: { ...req, user },
       action: 'USER_LOGIN',

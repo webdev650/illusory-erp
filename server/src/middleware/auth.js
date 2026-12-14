@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { verifyToken } from '../utils/jwt.js';
 import { User } from '../models/User.js';
 import { ViewAsSession } from '../models/ViewAsSession.js';
+import { getEffectivePermissions } from '../services/accessDelegation.service.js';
 import { sendError } from '../utils/apiResponse.js';
 
 export const requireAuth = async (req, res, next) => {
@@ -78,7 +79,11 @@ export const requireAuth = async (req, res, next) => {
     req.realUser = user;
     req.userRole = user.role?.key || 'employee';
     req.realUserRole = req.userRole;
-    req.permissions = user.role?.permissions || [];
+    const basePerms = user.role?.permissions || [];
+    const { permissions: effPerms, activeGrants, sources } = await getEffectivePermissions(user._id, basePerms);
+    req.permissions = effPerms;
+    req.activeGrants = activeGrants;
+    req.permissionSources = sources;
     req.sessionId = decoded.sessionId || null;
     req.isViewAs = false;
 
