@@ -39,8 +39,10 @@ export const requireAuth = async (req, res, next) => {
       return sendError(res, 'Account has been deactivated. Please contact an administrator.', 403, 'ACCOUNT_DEACTIVATED');
     }
 
-    // Check temporary password expiry (7 days)
-    if (user.mustChangePassword && user.tempPasswordExpiresAt && new Date() > new Date(user.tempPasswordExpiresAt)) {
+    // Check temporary password expiry (7 days) — still allow self-service /auth/change-password and /auth/logout
+    const isPasswordChangeOrLogout =
+      req.originalUrl.includes('/auth/change-password') || req.originalUrl.includes('/auth/logout');
+    if (!isPasswordChangeOrLogout && user.mustChangePassword && user.tempPasswordExpiresAt && new Date() > new Date(user.tempPasswordExpiresAt)) {
       return sendError(
         res,
         'Your temporary password has expired (7-day validity). Please contact HR to reset your password.',
