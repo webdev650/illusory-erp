@@ -41,5 +41,5 @@ MongoDB has no built-in row-level security. Illusory ERP enforces access in four
 | `LetterTemplate`, `LetterCounter`, `IssuedLetter`, `Warning`, `Goal`, `OneOnOne`, `PeerFeedback`, `PerformanceFeedback`, `PerformanceReview`, `PerformanceSettings`, `ReviewCycle`, `ReviewTemplate` | All | All non-SA | Team | Own | None |
 | `Asset`, `AssetCategory`, `AssetAssignment`, `AssetRequest`, `MaintenanceRecord`, `SoftwareLicense` | All | Manage | Team | Own assigned | None |
 | `Client`, `CrmContact`, `CrmLead`, `CrmDeal`, `CrmActivity`, `CrmSettings` | All | None (403) | Team | Own / Referral | Public lead form |
-| `AuditLog`, `AccessLog`, `Notification`, `UserPreference`, `Counter` | All | Scoped non-SA | Own | Own | None |
+| `AuditLog`, `AccessLog`, `Notification`, `NotificationPreference`, `UserPreference`, `Counter` | All | Scoped non-SA | Own | Own | None |
 | `AccessGrant`, `GrantActionLog` | Real Super Admin only | None (403) | None (403) | Own active grants banner (`/delegations/my`) | None |

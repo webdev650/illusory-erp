@@ -1,7 +1,7 @@
 # Illusory ERP — Database Schema Reference
 
 > Auto-generated from `server/src/models/*.js` via `npm run docs:schema`. Do not edit manually.
-> Total Mongoose models: **100**
+> Total Mongoose models: **101**
 
 ## AccessGrant (`accessgrants`)
 
@@ -1788,6 +1788,40 @@
 - `{"user":1}`
 - `{"isRead":1}`
 - `{"user":1,"isRead":1,"createdAt":-1}`
+
+## NotificationPreference (`notificationpreferences`)
+
+| Field | Type | Required | Default | Enum / Ref | Flags |
+|---|---|---|---|---|---|
+| `_id` | ObjectId | No | `fn()` | — | — |
+| `categories.approvals` | Boolean | No | `true` | — | — |
+| `categories.crm` | Boolean | No | `true` | — | — |
+| `categories.delegation` | Boolean | No | `true` | — | — |
+| `categories.hr_neutral` | Boolean | No | `true` | — | — |
+| `categories.issues` | Boolean | No | `true` | — | — |
+| `categories.leave_attendance` | Boolean | No | `true` | — | — |
+| `categories.meetings` | Boolean | No | `true` | — | — |
+| `categories.releases` | Boolean | No | `true` | — | — |
+| `categories.security` | Boolean | No | `true` | — | — |
+| `categories.support` | Boolean | No | `true` | — | — |
+| `categories.tasks` | Boolean | No | `true` | — | — |
+| `categories.utilities` | Boolean | No | `true` | — | — |
+| `createdAt` | Date | No | — | — | — |
+| `dnd.enabled` | Boolean | No | `false` | — | — |
+| `dnd.endHour` | Number | No | `8` | — | — |
+| `dnd.startHour` | Number | No | `22` | — | — |
+| `mutedUntil` | Date | No | `null` | — | — |
+| `pushDevices` | Array | No | `fn()` | — | — |
+| `pushEnabled` | Boolean | No | `false` | — | — |
+| `soundEnabled` | Boolean | No | `true` | — | — |
+| `soundHigh` | Boolean | No | `true` | — | — |
+| `soundNormal` | Boolean | No | `true` | — | — |
+| `updatedAt` | Date | No | — | — | — |
+| `user` | ObjectId | Yes | — | ref: `User` | — |
+| `volume` | Number | No | `0.7` | — | — |
+
+**Indexes (1)**:
+- `{"user":1}` (unique)
 
 ## OneOnOne (`oneonones`)
 

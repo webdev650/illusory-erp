@@ -16,7 +16,7 @@ Illusory ERP is a MongoDB-backed (Mongoose) ERP for **Illusory Design Studios Pv
 - **Letters, Warnings & Performance**: `LetterTemplate`, `LetterCounter`, `IssuedLetter`, `Warning`, `Goal`, `OneOnOne`, `PeerFeedback`, `PerformanceFeedback`, `PerformanceReview`, `PerformanceSettings`, `ReviewCycle`, `ReviewTemplate`.
 - **Assets**: `Asset`, `AssetCategory`, `AssetAssignment`, `AssetRequest`, `MaintenanceRecord`, `SoftwareLicense`.
 - **CRM**: `Client` (Account), `CrmContact`, `CrmLead` (`IDS/LD/<yy>/<0001>`), `CrmDeal`, `CrmActivity`, `CrmSettings`.
-- **Settings, Notifications & Audit**: `AuditLog`, `AccessLog`, `Notification`, `MenuConfig`, `VisibilitySettings`, `BannerGreeting`, `UserPreference`, `Counter`.
+- **Settings, Notifications & Audit**: `AuditLog`, `AccessLog`, `Notification`, `NotificationPreference`, `MenuConfig`, `VisibilitySettings`, `BannerGreeting`, `UserPreference`, `Counter`.
 
 ## 3. Overview ER Diagram
 ```mermaid
