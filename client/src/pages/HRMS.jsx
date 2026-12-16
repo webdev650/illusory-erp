@@ -11,6 +11,7 @@ import {
   Plus,
   Filter,
   Eye,
+  Edit2,
   Trash2,
   ChevronLeft,
   ChevronRight,
@@ -542,6 +543,16 @@ export const HRMS = () => {
                       >
                         <Eye className="w-4 h-4" />
                       </Link>
+
+                      {hasPermission('employee.update') && (
+                        <Link
+                          to={`/hrms/employees/${emp._id}?edit=1`}
+                          className="inline-flex items-center p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/30 rounded-lg transition-colors"
+                          title="Edit Employee"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </Link>
+                      )}
 
                       {hasPermission('employee.delete') && (
                         <button
