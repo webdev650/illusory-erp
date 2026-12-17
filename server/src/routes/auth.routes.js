@@ -15,6 +15,8 @@ import {
   getAuthSettings,
   updateAuthSettings,
   unlockUserAccount,
+  sendVerificationEmail,
+  verifyEmail,
 } from '../controllers/auth.controller.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/rbac.js';
@@ -46,6 +48,8 @@ router.post('/refresh-token', refreshToken);
 router.post('/logout', logout);
 router.post('/forgot-password', forgotLimiter, forgotPassword);
 router.post('/reset-password', forgotLimiter, resetPassword);
+router.post('/send-verification', requireAuth, sendVerificationEmail);
+router.get('/verify-email', verifyEmail);
 router.get('/settings', getAuthSettings);
 router.put('/settings', requireAuth, requirePermission('system.manage'), updateAuthSettings);
 router.post('/users/:id/unlock', requireAuth, requirePermission(['user.manage', 'hr.access']), unlockUserAccount);

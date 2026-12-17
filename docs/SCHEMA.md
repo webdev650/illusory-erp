@@ -2819,10 +2819,12 @@
 | `_id` | ObjectId | No | `fn()` | — | — |
 | `createdAt` | Date | No | — | — | — |
 | `email` | String | Yes | — | — | — |
+| `emailVerifiedAt` | Date | No | `null` | — | — |
 | `employee` | ObjectId | No | `null` | ref: `Employee` | — |
 | `failedLoginAttempts` | Number | No | `0` | — | — |
 | `isActive` | Boolean | No | `true` | — | — |
 | `isDemo` | Boolean | No | `false` | — | — |
+| `isEmailVerified` | Boolean | No | `true` | — | — |
 | `lastLoginAt` | Date | No | `null` | — | — |
 | `lockUntil` | Date | No | `null` | — | — |
 | `loginHistory` | Array | No | `fn()` | — | — |

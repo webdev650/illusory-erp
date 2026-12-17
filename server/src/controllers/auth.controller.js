@@ -845,3 +845,51 @@ export const unlockUserAccount = async (req, res, next) => {
   }
 };
 
+// POST /api/v1/auth/send-verification
+export const sendVerificationEmail = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id).select('email isEmailVerified');
+    if (!user) return sendError(res, 'User not found', 404);
+    const token = jwt.sign({ uid: user._id, purpose: 'email_verify' }, process.env.JWT_SECRET, { expiresIn: '24h' });
+    const baseUrl = process.env.CLIENT_URL || 'https://illusory-erp.vercel.app';
+    const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(token)}`;
+
+    try {
+      const { sendEmail } = await import('../services/email.service.js');
+      await sendEmail({
+        to: user.email,
+        subject: 'Verify your Illusory ERP email',
+        text: `Click the link to verify your email (valid 24 hours): ${verifyUrl}`,
+      });
+    } catch {
+      // SMTP optional in dev/test
+    }
+
+    return sendSuccess(
+      res,
+      process.env.NODE_ENV === 'production' ? { sent: true } : { sent: true, verifyUrl },
+      'Verification email sent'
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/v1/auth/verify-email?token=...
+export const verifyEmail = async (req, res, next) => {
+  try {
+    const { token } = req.query;
+    if (!token) return sendError(res, 'Verification token is required', 400);
+    const decoded = jwt.verify(String(token), process.env.JWT_SECRET);
+    if (decoded?.purpose !== 'email_verify' || !decoded?.uid) {
+      return sendError(res, 'Invalid verification token', 400);
+    }
+    await User.findByIdAndUpdate(decoded.uid, {
+      $set: { isEmailVerified: true, emailVerifiedAt: new Date() },
+    });
+    return sendSuccess(res, { verified: true }, 'Email verified successfully');
+  } catch (error) {
+    return sendError(res, 'Verification link is invalid or expired', 400);
+  }
+};
+

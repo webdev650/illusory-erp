@@ -41,6 +41,14 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null, // 7-day expiration from issuance
     },
+    isEmailVerified: {
+      type: Boolean,
+      default: true,
+    },
+    emailVerifiedAt: {
+      type: Date,
+      default: null,
+    },
     passwordHistory: {
       type: [
         {
