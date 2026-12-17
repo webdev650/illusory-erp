@@ -23,16 +23,49 @@
   --border-subtle: #EBECEF;
 }
 
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
+}
+
 .dark {
   --page-bg: #0B0F19;
   --surface-card: #151A26;
   --border-subtle: #232938;
 }
 
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
+}
+
 @layer base {
   * {
     border-color: var(--border-subtle);
   }
+
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
+}
   body {
     background-color: var(--page-bg);
     color: #1E293B;
@@ -40,10 +73,43 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
+}
   .dark body {
     background-color: var(--page-bg);
     color: #E2E8F0;
   }
+
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
+}
+}
+
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
 }
 
 /* Custom sleek scrollbar */
@@ -51,21 +117,87 @@
   width: 6px;
   height: 6px;
 }
+
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
+}
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
 }
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 9999px;
 }
+
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
+}
 .dark ::-webkit-scrollbar-thumb {
   background: #334155;
+}
+
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
+}
 .dark ::-webkit-scrollbar-thumb:hover {
   background: #475569;
+}
+
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
 }
 
 /* Read-only visual & interaction guard while Super Admin View-As is active */
@@ -74,4 +206,15 @@
   opacity: 0.45;
   pointer-events: none;
   cursor: not-allowed;
+}
+
+/* Crisp tap feedback & keyboard-safe input scrolling */
+button:not(:disabled) {
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+input, select, textarea {
+  scroll-margin-bottom: 120px;
 }
