@@ -70,7 +70,7 @@ export const Home = () => {
   const effectiveRole = previewRole || role || 'employee';
   const hasEmployeeProfile = Boolean(user?.employee?._id || user?.employee);
   const isAttendanceTracked = user?.employee?.employment?.attendanceTracked !== false;
-  const shouldShowAttendance = effectiveRole !== 'super_admin' && hasEmployeeProfile && isAttendanceTracked;
+  const shouldShowAttendance = hasEmployeeProfile && isAttendanceTracked;
 
   const isAdminOrHr = ['super_admin', 'admin', 'hr'].includes(effectiveRole) || (!previewRole && hasPermission('dashboard.read'));
   const isManagerOrAdmin = ['super_admin', 'admin', 'hr', 'project_manager', 'manager'].includes(effectiveRole);
