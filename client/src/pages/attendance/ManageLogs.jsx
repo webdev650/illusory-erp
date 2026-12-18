@@ -57,7 +57,8 @@ export const ManageLogs = () => {
       try {
         const res = await api.get('/employees');
         if (res.success && res.data) {
-          setAllEmployees(res.data);
+          const list = Array.isArray(res.data) ? res.data : res.data?.employees || [];
+          setAllEmployees(list);
           if (!selectedEmpId && res.data.length > 0) {
             setSelectedEmpId(res.data[0]._id);
           }
@@ -203,7 +204,7 @@ export const ManageLogs = () => {
               onChange={(e) => setSelectedEmpId(e.target.value)}
               className="px-3 py-2 text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
             >
-              {allEmployees.map((emp) => (
+              {(Array.isArray(allEmployees) ? allEmployees : []).map((emp) => (
                 <option key={emp._id} value={emp._id}>
                   [{emp.employeeId}] {emp.personal?.firstName} {emp.personal?.lastName} ({emp.employment?.department?.name || 'Staff'})
                 </option>
